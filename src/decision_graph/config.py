@@ -25,6 +25,10 @@ class Settings:
 
     user_agent: str = "decision-graph/0.1 (+https://github.com/harshiit-rana/decision-graph)"
 
+    # Where the bare clones live for file ingestion (#148). None: DG_CLONE_DIR, else
+    # ~/.cache/decision-graph/clones (gitclone.default_clone_dir).
+    clone_dir: str | None = None
+
     @property
     def owner(self) -> str:
         return self.target_repo.split("/", 1)[0]
@@ -54,6 +58,7 @@ class Settings:
             "backfill_months": int(
                 os.environ.get("BACKFILL_MONTHS", DEFAULT_BACKFILL_MONTHS)
             ),
+            "clone_dir": os.environ.get("DG_CLONE_DIR") or None,
         }
         base.update({k: v for k, v in overrides.items() if v is not None})
         return cls(**base)  # type: ignore[arg-type]

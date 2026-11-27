@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
-from . import cursors, db, extractors, inference, locking, synthesis, threads
+from . import cursors, db, extractors, files, inference, locking, synthesis, threads
 from .config import Settings
 from .cursors import Strategy
 from .extractors import Context
@@ -241,6 +241,11 @@ def _ingest_resource(ctx: Context, resource: str, run_id: int, max_pages: int | 
         extractors.extract_wiki(ctx)
         conn.commit()
         return
+    if resource == "files":
+        # From the local clone, not the API (#148, ADR 0005). Last in DEFAULT_RESOURCES so every
+        # commit this run wrote, from /commits and from each PR's commit list, is already a node.
+        files.ingest_files(ctx, run_id)
+        return
 
     cursor = cursors.load(conn, ctx.repo_node_id, resource, ctx.settings.backfill_months)
     cursors.bind_run(conn, cursor, run_id)
@@ -405,7 +410,7 @@ def schedule_loop(
     return 0
 
 
-DEFAULT_RESOURCES = ["issues", "commits", "releases", "codeowners", "wiki", "workflows"]
+DEFAULT_RESOURCES = ["issues", "commits", "releases", "codeowners", "wiki", "workflows", "files"]
 
 
 def main(argv: list[str] | None = None) -> int:
