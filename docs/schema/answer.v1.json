@@ -1782,7 +1782,6 @@
         "match",
         "repository_text_fields",
         "files",
-        "renames",
         "found",
         "file_coverage",
         "decisions",
@@ -1841,7 +1840,7 @@
           "items": {
             "$ref": "#/$defs/path_rename"
           },
-          "description": "Renames followed from the matched files (#149), earlier paths first, then later ones, nearest hop first. Only identical-content renames are recorded."
+          "description": "Renames followed from the matched files (#149), earlier paths first, then later ones, nearest hop first. Only identical-content renames are recorded. Always present since #149; optional so earlier documents validate."
         },
         "found": {
           "type": "boolean"
@@ -1860,8 +1859,7 @@
             "commits_files_not_read",
             "last_file_pass_at",
             "last_file_pass_outcome",
-            "statement",
-            "renames_followed"
+            "statement"
           ],
           "properties": {
             "commits_touching": {
@@ -1922,7 +1920,7 @@
             "renames_followed": {
               "type": "integer",
               "minimum": 0,
-              "description": "Rename hops followed; the commits under those paths are counted in commits_touching."
+              "description": "Rename hops followed; the commits under those paths are counted in commits_touching. Always present since #149; optional so earlier documents validate."
             }
           }
         },
@@ -2075,9 +2073,11 @@
             "commits_without_decision",
             "decision_only_through_other_thread",
             "inferred_only",
+            "renames_not_followed",
             "renames_exact_only",
             "rename_chain_cut"
-          ]
+          ],
+          "description": "`renames_not_followed` was emitted before #149 and no longer is; it stays valid so documents from then still validate (v1 only gains values)."
         },
         "detail": {
           "type": "string",

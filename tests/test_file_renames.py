@@ -280,6 +280,56 @@ class RenameHistoryTest(unittest.TestCase):
             db.upsert_explicit_edge(self.conn, src=a, dst=self.nodes["root"], edge_type="renamed_from",
                                     extractor="test")
 
+    def test_a_snapshot_keeps_the_renames(self) -> None:
+        # #122's snapshot is how the only graph copy is protected; it must carry file_rename,
+        # the renamed_from edges, and get past both 0022 triggers on import.
+        import psycopg
+
+        from decision_graph import db, snapshot
+        from tests.test_snapshot import MIGRATIONS, ROOT, _dsn_for
+
+        if not self.conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()["rolsuper"]:
+            self.skipTest("needs a superuser to create a scratch database")
+        name = "dg_snapshot_renames_dst"
+        admin = psycopg.connect(DSN, autocommit=True)
+        self.addCleanup(admin.close)
+        admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+        admin.execute(f"CREATE DATABASE {name}")
+        self.addCleanup(lambda: admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+        archive = Path(self.tmp.name) / f"renames-{uuid.uuid4().hex[:8]}.dgsnap"
+        snapshot.export(self.conn, archive, project_dir=ROOT)
+        dst = db.connect(_dsn_for(name))
+        try:
+            snapshot.import_(dst, archive, directory=MIGRATIONS)
+            mine = """
+                SELECT count(*) AS n FROM file_rename fr JOIN edge e ON e.id = fr.edge_id
+                  JOIN node s ON s.id = e.src_node_id
+                 WHERE e.edge_type = 'renamed_from' AND s.repo_node_id = %s"""
+            self.assertEqual(dst.execute(mine, (self.repo,)).fetchone()["n"], 6)
+            self.assertEqual(dst.execute(mine, (self.repo,)).fetchone(),
+                             self.conn.execute(mine, (self.repo,)).fetchone())
+        finally:
+            dst.close()
+
+    def test_documents_from_before_149_still_validate(self) -> None:
+        # v1 only gains. Kind "path" shipped (2f02f4a) without `renames` or `renames_followed`,
+        # and with the gap code renames_not_followed; such a document must still validate.
+        from decision_graph import contract, query
+        from tests.test_contract import SCHEMA, validate
+
+        for path in ("c.py", "no/such.py"):
+            with self.subTest(path=path):
+                doc, _ = query.path_document(self.conn, path, repo_node_id=self.repo, depth=3,
+                                             max_paths=None, list_all=False, quotes="all")
+                old = json.loads(contract.dumps(doc))
+                del old["renames"]
+                del old["file_coverage"]["renames_followed"]
+                for gap in old["gaps"]:
+                    if gap["code"] == "renames_exact_only":
+                        gap["code"] = "renames_not_followed"
+                self.assertIn("renames_not_followed", [g["code"] for g in old["gaps"]])
+                self.assertEqual(validate(old, SCHEMA), [])
+
     # -- dg query --path ------------------------------------------------------------------
 
     def test_a_chain_resolves_from_its_newest_path(self) -> None:
