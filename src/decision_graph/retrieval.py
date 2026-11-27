@@ -198,7 +198,11 @@ def find_candidates(
     typed = typed_identifier_of(cleaned)
     if typed and typed not in identifiers:
         identifiers.append(typed)
-    type_filter = "AND node_type = ANY(%(types)s)" if node_types else ""
+    # A `file` node (#148) is a path, and paths share words with everything ("app", "config",
+    # "test"), so with no type named a file never starts a walk: no walk follows `modifies`, and a
+    # path match would only push the artifact the person meant down the list. Asking about a path
+    # is #150's to add, on purpose, by naming the type.
+    type_filter = "AND node_type = ANY(%(types)s)" if node_types else "AND node_type <> 'file'"
     repo_filter = "AND repo_node_id = %(repo)s" if repo_node_id is not None else ""
     params = {
         "q": cleaned,

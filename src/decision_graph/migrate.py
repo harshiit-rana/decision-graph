@@ -83,6 +83,11 @@ SENTINELS: dict[str, str] = {
     "0017": "to_regclass('public.webhook_delivery') IS NOT NULL",
     "0018": """EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_name = 'webhook_delivery' AND column_name = 'postprocessed_at')""",
+    # 0019 adds only enum values (split from 0020 like 0014 from 0015); the later of the two is
+    # the probe, since IF NOT EXISTS makes a half-applied file impossible within its transaction.
+    "0019": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+                WHERE t.typname = 'edge_type' AND e.enumlabel = 'modifies')""",
+    "0020": "to_regclass('public.file_ingestion_pass') IS NOT NULL",
 }
 
 

@@ -409,6 +409,11 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
     # not addressable by design.
     NOT_ADDRESSABLE = {"decision"}
 
+    # Printed by nothing yet. A `file` (#148) is reached by no walk, context pack or report, and an
+    # untyped query never starts from one (retrieval excludes it on purpose). #150 makes files
+    # askable about: it must remove this entry, add a shape, and make the rendered form resolve.
+    NOT_PRINTED_UNTIL_150 = {"file"}
+
     def setUp(self) -> None:
         from decision_graph import db
 
@@ -430,7 +435,8 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
     def test_every_node_type_round_trips(self) -> None:
         from decision_graph import trace
 
-        types = [t for t in self.all_node_types() if t not in self.NOT_ADDRESSABLE]
+        types = [t for t in self.all_node_types()
+                 if t not in self.NOT_ADDRESSABLE and t not in self.NOT_PRINTED_UNTIL_150]
         self.assertGreaterEqual(len(types), 8, "enum looks wrong")
 
         checked = 0
