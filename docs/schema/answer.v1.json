@@ -384,6 +384,17 @@
             "type": "string"
           },
           "description": "Logins, in review order. Not ranked: review volume is not expertise."
+        },
+        "drift": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/drift"
+            }
+          ],
+          "description": "Optional within v1 (added by #158)."
         }
       }
     },
@@ -2527,6 +2538,103 @@
                     ]
                   },
                   "moved_to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "caveat": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "drift": {
+      "description": "#158: later commits on the default branch that touched this Decision's files. A count, never a verdict that the Decision is outdated.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "reason",
+            "detail"
+          ],
+          "properties": {
+            "computed": {
+              "const": false
+            },
+            "reason": {
+              "enum": [
+                "no_clone",
+                "clone_unreadable",
+                "no_commits",
+                "no_file_history"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "head",
+            "landed_at",
+            "files",
+            "later_commits",
+            "later_commits_by_other_decisions",
+            "other_decisions",
+            "caveat"
+          ],
+          "properties": {
+            "computed": {
+              "const": true
+            },
+            "head": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "landed_at": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "later_commits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "later_commits_by_other_decisions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "other_decisions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "node_id",
+                  "commits",
+                  "credited"
+                ],
+                "properties": {
+                  "node_id": {
+                    "type": "integer"
+                  },
+                  "commits": {
+                    "type": "integer"
+                  },
+                  "credited": {
                     "type": [
                       "string",
                       "null"

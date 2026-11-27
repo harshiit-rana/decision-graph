@@ -366,6 +366,29 @@ that end at it. The path is repository text, so in the JSON it sits only in `tit
 `dg context --path P` returns the same document with the context pack's budget applied, and the
 menu's `f` entry asks for a path.
 
+### How much a Decision's files changed since (#158)
+
+Every Decision in a Why answer, a `--path` answer or a context pack carries a count.
+- **Its files** are the ones its own commits touched: the commits its implementing pull request
+  lists, the squash or merge commit naming it, or a commit it is implemented by directly.
+- **The count** is the later commits on the default branch that touched any of those files,
+  and which of those commits belong to other Decisions.
+- In text it's one clause on the Decision's line. For urllib3 #3710: "since it landed, its 4
+  files changed in 28 later commits on the default branch, 6 of them by other Decisions (PR
+  #4960, merged 2026-04-29; ...)". In JSON it's `decision.drift`.
+- "On the default branch" is checked against TraceMind's clone HEAD, because the graph also
+  holds commits from pull requests that never merged. With no clone, it's not computed (JSON says
+  why; the text says nothing).
+- Merge commits are left out on both sides. A PR's own "merge main into the branch" brings in
+  main's files, not the PR's. On urllib3, PR #3711 listed three such merges, which made its 4
+  files read as 32.
+- **It is a count, never a verdict.** No sentence says a Decision is outdated or no longer
+  applies (a wording test holds every renderer to that). Most later commits to a file have
+  nothing to do with the decision.
+- **On the scratch ingests** (not adjudicated): later commits per Decision run 0 to 36 on
+  flask (median 17; 9 of 15 Decisions share files with another Decision) and 0 to 30 on urllib3
+  (median 8; 16 of 28).
+
 ### Evidence that changed after it was read (#180)
 
 The history an answer cites can change after ingestion, and TraceMind flags that without

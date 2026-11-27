@@ -173,7 +173,12 @@
                 "merged_at": "2026-01-02T00:00:00+00:00"
               }
             ],
-            "reviewers": []
+            "reviewers": [],
+            "drift": {
+              "computed": false,
+              "reason": "no_clone",
+              "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            }
           }
         ],
         "conflicts": [],
@@ -342,7 +347,12 @@
                 "merged_at": "2026-01-02T00:00:00+00:00"
               }
             ],
-            "reviewers": []
+            "reviewers": [],
+            "drift": {
+              "computed": false,
+              "reason": "no_clone",
+              "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            }
           }
         ],
         "conflicts": [],
@@ -489,7 +499,12 @@
                 "merged_at": "2026-01-02T00:00:00+00:00"
               }
             ],
-            "reviewers": []
+            "reviewers": [],
+            "drift": {
+              "computed": false,
+              "reason": "no_clone",
+              "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            }
           }
         ],
         "conflicts": [],

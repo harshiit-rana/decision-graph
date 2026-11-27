@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Iterable
 
-from . import render, trace
+from . import drift, render, trace
 from .reasoning import TIER_ORDER, Answer, Path
 
 SCHEMA_VERSION = 1
@@ -53,6 +53,7 @@ class Facts:
     implementers: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     reviewers: dict[int, list[str]] = field(default_factory=dict)
     bodies: dict[int, str] = field(default_factory=dict)
+    drift: dict[int, dict[str, Any]] = field(default_factory=dict)  # #158
 
 
 def read_facts(conn, answer: Answer) -> Facts:
@@ -67,6 +68,7 @@ def read_facts(conn, answer: Answer) -> Facts:
         implementers=trace.decision_implementers(conn, decision_ids),
         reviewers=trace.decision_reviewers(conn, decision_ids),
         bodies=trace.artifact_bodies(conn, all_ids) if all_ids else {},
+        drift=drift.for_decisions(conn, decision_ids),
     )
 
 
@@ -164,6 +166,7 @@ def decision_doc(node_id: int, facts: Facts) -> dict[str, Any]:
         "status": facts.statuses.get(node_id),
         "implementers": implementers,
         "reviewers": list(facts.reviewers.get(node_id, [])),
+        "drift": facts.drift.get(node_id),
     }
 
 

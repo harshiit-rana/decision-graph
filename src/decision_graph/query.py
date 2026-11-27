@@ -107,8 +107,15 @@ def _decision_facts(
     ]
     if not ids:
         return {}, {}, {}, bodies, {}
+    from . import drift
+
+    annotations = trace.decision_annotations(conn, ids)
+    for did, doc in drift.for_decisions(conn, ids).items():  # #158: a count, never a verdict
+        said = drift.sentence(doc)
+        if said and did in annotations:
+            annotations[did] = f"{annotations[did]}; {said}"
     return (
-        trace.decision_annotations(conn, ids),
+        annotations,
         trace.decision_statuses(conn, ids),
         trace.decision_links(conn, ids),
         bodies,

@@ -335,6 +335,9 @@ V1_FIELDS = frozenset({
     # Added within v1 by #180: evidence that changed after ingestion, flagged, never rewritten.
     "evidence_changed", "flag", "revisions", "first_noticed_at", "last_noticed_at", "last_edited_at",
     "at_head", "checked", "head", "head_committed_at", "present", "changed", "moved_to",
+    # Added within v1 by #158: how much a Decision's files changed after it landed. A count.
+    "drift", "computed", "landed_at", "files", "later_commits", "later_commits_by_other_decisions",
+    "other_decisions", "commits", "credited",
 })
 
 
