@@ -17,8 +17,9 @@ server `dg-mcp` (#139) and `dg agent-instructions` (#185).
 **What is *not* built.** The inferred-link proposer is a **stub**:
 `inference.propose()` always returns no proposals (`src/decision_graph/inference.py`). Nothing
 in this repository has ever produced an inferred edge from real data. The gate that would
-admit one is tested, and so is the traversal fallback, but only on a seeded fixture. There
-is no file-level history, and only one repository has been evaluated.
+admit one is tested, and so is the traversal fallback, but only on a seeded fixture. Which files
+each commit changed is now ingested (#148), but no query reads it yet: you cannot ask about a
+path (#150), and renames are not followed (#149). Only one repository has been evaluated.
 The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 - **Code repo:** this repository.
@@ -771,6 +772,33 @@ worked, and the gap it left is what the recall audit found (`eval/RECALL_AUDIT.m
 Rate limiting is first-class: a 12-month backfill of a repo flask's size sits close
 enough to the 5,000 req/hour budget that exhaustion is expected. The client stops
 cleanly at a configurable floor and the next run resumes.
+
+### Which files each commit changed (#148)
+
+The last resource, `files`, reads a local clone rather than the API (ADR 0005): no rate cost and
+no pagination ceiling. It keeps one **bare, blob-less** clone per repository (commits and trees,
+no file contents) in `DG_CLONE_DIR` (default `~/.cache/decision-graph/clones`; in Docker the
+`dgclones` volume), and fetches branch heads plus every pull request's head, because a PR's
+commits are in the graph but on no branch. Each commit gets a `modifies` edge to each path it
+added, modified, deleted or changed the type of, timed at the commit, explicit by construction.
+A merge is read against its first parent, under its own extractor name. Git must be installed;
+without it, or without network access, the pass is recorded as failed and the run carries on.
+
+The clone and the graph are joined on sha, and every difference is counted, never dropped: a
+graph commit missing from the clone (`not_in_clone`, retried every pass), and a default-branch
+commit in the window missing from the graph (explained when it is newer than the last commits
+poll). `dg status` shows the figures and `eval/figures.sql` prints them.
+
+Measured on flask on 2026-11-27, against a fresh scratch ingest (not the adjudicated graph): the
+first pass took 11.4 s including the clone and 2,938 PR heads, 8.7 MB on disk; all 407 graph
+commits were in the clone, and all 103 default-branch commits since the window began were in
+the graph, so 0 unexplained; 220 files, 1,133 `modifies` edges. A second pass wrote nothing.
+
+What it does not do yet: no walk, Decision rule or corroboration rule reads `modifies`, and a
+query that names no type never starts from a file, so no existing answer changed. Rename
+detection is off (it would make the clone download file contents), so a rename is a delete plus
+an add with nothing linking them (#149). The webhook receiver does not run it; a delivered
+commit gets its file edges on the next poll.
 
 ### Edges follow edits (#121)
 

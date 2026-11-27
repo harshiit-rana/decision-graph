@@ -3,8 +3,10 @@
 FROM python:3.13-slim
 
 # psql is here for manual SQL only; `dg status` and `dg doctor` never shell out to it.
+# git reads which files each commit changed from a bare, blob-less clone (#148, ADR 0005). It
+# never checks anything out or runs hooks; see gitclone.py.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client \
+ && apt-get install -y --no-install-recommends postgresql-client git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 # Dependencies are baked into the image; the source is bind-mounted at /work. That split

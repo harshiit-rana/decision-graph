@@ -91,12 +91,17 @@ SELECT
 # person belongs to no repository, so scoping by the source alone dropped every review from
 # the count -- and made this page disagree with eval/figures.sql, which is the script whose
 # whole purpose is that the numbers can be checked.
+#
+# `modifies` (commit -> file, #148) is left out: it is explicit by construction, no walk or Decision
+# rule reads it, and on flask it alone is several times every other edge, so counting it would
+# make this table about file churn instead of the evidence behind answers. dg status counts it.
 TIERS_SQL = """
 SELECT e.evidence_tier::text AS tier, count(*) AS edges
 FROM edge e
 JOIN node s ON s.id = e.src_node_id
 JOIN node d ON d.id = e.dst_node_id
 WHERE (s.repo_node_id = %(repo)s OR d.repo_node_id = %(repo)s)
+  AND e.edge_type <> 'modifies'
   AND e.valid_to IS NULL AND e.retracted_at IS NULL
 GROUP BY 1 ORDER BY 2 DESC
 """

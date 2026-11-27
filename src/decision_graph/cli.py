@@ -834,6 +834,56 @@ def _webhook_lines(backlog: list[dict]) -> list[str]:
     return lines
 
 
+def file_ingestion(conn) -> list[dict] | None:
+    """Per repository: what the file pass (#148) has read, and its last reconciliation.
+
+    None when the database predates migration 0020 or no pass has run, so `dg status` says nothing
+    about a resource that was never ingested rather than "0 files".
+    """
+    if conn.execute("SELECT to_regclass('public.file_ingestion_pass') IS NULL AS missing").fetchone()["missing"]:
+        return None
+    rows = conn.execute(
+        """
+        SELECT r.external_id AS repo, p.*,
+               (SELECT count(*) FROM node n WHERE n.repo_node_id = r.id AND n.node_type = 'file') AS files,
+               (SELECT count(*) FROM edge e JOIN node s ON s.id = e.src_node_id
+                 WHERE s.repo_node_id = r.id AND e.edge_type = 'modifies'
+                   AND e.valid_to IS NULL AND e.retracted_at IS NULL) AS changes,
+               (SELECT count(*) FROM node n WHERE n.repo_node_id = r.id AND n.node_type = 'commit') AS commits,
+               (SELECT count(*) FROM commit_files cf JOIN node n ON n.id = cf.commit_node_id
+                 WHERE n.repo_node_id = r.id AND cf.outcome = 'extracted') AS commits_read
+          FROM (SELECT DISTINCT ON (repo_node_id) * FROM file_ingestion_pass
+                 ORDER BY repo_node_id, id DESC) p
+          JOIN node r ON r.id = p.repo_node_id
+         ORDER BY r.external_id
+        """
+    ).fetchall()
+    return [dict(r) for r in rows] or None
+
+
+def _file_lines(passes: list[dict]) -> list[str]:
+    lines = []
+    for p in passes:
+        lines.append(f"  {p['repo']}  {p['files']} files, {p['changes']} file changes  "
+                     + dim(f"({p['commits_read']} of {p['commits']} commits read)"))
+        when = p["finished_at"] or p["started_at"]
+        stamp = f"{when.astimezone(timezone.utc):%Y-%m-%d %H:%M} UTC"
+        if p["outcome"] != "ok":
+            lines.append(f"    last pass {stamp}: {yellow('failed')}: {p['error']}")
+            continue
+        unexplained = p["clone_only_in_window"] - p["clone_only_after_last_poll"]
+        recon = (f"{p['not_in_clone']} graph commits not in the clone, "
+                 f"{p['clone_only_in_window']} clone commits in the window not in the graph")
+        if p["clone_only_after_last_poll"]:
+            recon += f" ({p['clone_only_after_last_poll']} newer than the last commits poll)"
+        mark = green("0 unexplained") if not unexplained else yellow(f"{unexplained} unexplained")
+        lines.append(f"    last pass {stamp}: {recon}; {mark}")
+        if p["not_in_clone"]:
+            lines.append(dim("    a commit in the graph but not the clone is usually on a force-pushed or "
+                             "deleted PR branch; it is retried every pass"))
+    return lines
+
+
 def _verdict(states: list[str]) -> int:
     fails = states.count(FAIL)
     warns = states.count(WARN)
@@ -1042,6 +1092,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     if backlog:
         heading("Webhook deliveries")
         for line in _webhook_lines(backlog):
+            print(line)
+
+    passes = file_ingestion(conn)
+    if passes:
+        heading("Files (from the local clone, #148)")
+        for line in _file_lines(passes):
             print(line)
 
     # The reference queue, where the two things that look alike are worth telling apart:

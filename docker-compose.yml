@@ -47,10 +47,14 @@ services:
       # substitution. It is URL-safe by construction, so it needs no escaping here.
       DATABASE_URL: postgresql://postgres:${DG_DB_PASSWORD:-dg}@db:5432/dg
       DG_PROJECT_DIR: /work
+      DG_CLONE_DIR: /var/lib/dg/clones
     volumes:
       # The project itself: source, migrations, and .env. Bind-mounted rather than copied
       # so `dg init` can write .env where you can see it, and code edits need no rebuild.
       - .:/work
+      # Bare clones for file ingestion (#148): commits and trees only (flask: about 9 MB with
+      # every PR head). Disposable; deleting the volume costs one re-clone on the next ingest.
+      - dgclones:/var/lib/dg/clones
     working_dir: /work
 
   # Polls on an interval so the graph stays current without anyone remembering. Off by default:
@@ -68,8 +72,10 @@ services:
       DG_PROJECT_DIR: /work
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       TARGET_REPO: ${TARGET_REPO:-pallets/flask}
+      DG_CLONE_DIR: /var/lib/dg/clones
     volumes:
       - .:/work
+      - dgclones:/var/lib/dg/clones
     working_dir: /work
     # The image's entrypoint is `python -m decision_graph.cli`, so this is `dg ingest --every ...`,
     # which picks the least-privilege role for ingestion like any other `dg ingest` (#172).
@@ -78,3 +84,4 @@ services:
 
 volumes:
   dgdata:
+  dgclones:

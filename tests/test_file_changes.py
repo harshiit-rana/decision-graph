@@ -298,6 +298,21 @@ class FileIngestionTest(unittest.TestCase):
                                   "WHERE n.repo_node_id = %s AND e.edge_type = 'modifies'", (self.repo,)).fetchone()
         self.assertEqual(before, after)
 
+    def test_dg_status_shows_the_figures(self) -> None:
+        from decision_graph import cli
+
+        self.cursor("+1 hour")
+        self.run_pass()
+        mine = [p for p in cli.file_ingestion(self.conn) if p["repo_node_id"] == self.repo]
+        self.assertEqual(len(mine), 1)
+        with unittest.mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            text = "\n".join(cli._file_lines(mine))
+        self.assertIn("3 files, 6 file changes", text)
+        self.assertIn("(5 of 6 commits read)", text)
+        self.assertIn("1 graph commits not in the clone", text)
+        self.assertIn("1 unexplained", text)
+        self.assertIn("force-pushed or deleted PR branch", text)
+
     def test_a_clone_that_fails_is_recorded_not_raised(self) -> None:
         from decision_graph import files
 
