@@ -1,0 +1,90 @@
+{
+ "repo": "urllib3/urllib3",
+ "starts_measured": 2057,
+ "database": {
+  "nodes": 4184,
+  "edges": 13737
+ },
+ "by_depth": {
+  "2": {
+   "paths": {
+    "p50": 7,
+    "p95": 42,
+    "max": 195,
+    "mean": 10.75
+   },
+   "latency_ms": {
+    "p50": 8.4,
+    "p95": 16.6,
+    "max": 95.3
+   },
+   "worst_five": [
+    {
+     "paths": 195,
+     "ms": 87.6,
+     "node_id": 6591
+    },
+    {
+     "paths": 121,
+     "ms": 95.3,
+     "node_id": 4601
+    },
+    {
+     "paths": 106,
+     "ms": 80.3,
+     "node_id": 3885
+    },
+    {
+     "paths": 97,
+     "ms": 71.7,
+     "node_id": 3065
+    },
+    {
+     "paths": 89,
+     "ms": 33.1,
+     "node_id": 2454
+    }
+   ]
+  },
+  "3": {
+   "paths": {
+    "p50": 15,
+    "p95": 180,
+    "max": 529,
+    "mean": 35.29
+   },
+   "latency_ms": {
+    "p50": 19.7,
+    "p95": 98.1,
+    "max": 428.2
+   },
+   "worst_five": [
+    {
+     "paths": 529,
+     "ms": 428.2,
+     "node_id": 6591
+    },
+    {
+     "paths": 417,
+     "ms": 199.5,
+     "node_id": 2454
+    },
+    {
+     "paths": 322,
+     "ms": 115.3,
+     "node_id": 2415
+    },
+    {
+     "paths": 272,
+     "ms": 265.8,
+     "node_id": 3065
+    },
+    {
+     "paths": 267,
+     "ms": 133.0,
+     "node_id": 2787
+    }
+   ]
+  }
+ }
+}

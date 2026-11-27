@@ -1,0 +1,76 @@
+{
+ "repo": "pallets/flask",
+ "depth": 3,
+ "artifacts_asked": 743,
+ "by_scope": {
+  "none": 656,
+  "own_thread": 57,
+  "mixed": 7,
+  "other_thread": 23
+ },
+ "crossing_paths_by_edge_type": {
+  "references": 48
+ },
+ "examples": [
+  {
+   "node_id": 133,
+   "type": "issue",
+   "external_id": "5774",
+   "scope": "mixed"
+  },
+  {
+   "node_id": 263,
+   "type": "issue",
+   "external_id": "5639",
+   "scope": "mixed"
+  },
+  {
+   "node_id": 279,
+   "type": "pull_request",
+   "external_id": "5229",
+   "scope": "other_thread"
+  },
+  {
+   "node_id": 293,
+   "type": "commit",
+   "external_id": "74d923515c0145028bf122b66c6c595aac62aa9a",
+   "scope": "other_thread"
+  },
+  {
+   "node_id": 295,
+   "type": "commit",
+   "external_id": "d8262aa58c397f57d455f7e3e00c377786c4e075",
+   "scope": "other_thread"
+  },
+  {
+   "node_id": 313,
+   "type": "pull_request",
+   "external_id": "5826",
+   "scope": "other_thread"
+  },
+  {
+   "node_id": 317,
+   "type": "commit",
+   "external_id": "872f1ba54e88adfdfc570f768b3d0485326822e0",
+   "scope": "other_thread"
+  },
+  {
+   "node_id": 418,
+   "type": "issue",
+   "external_id": "5815",
+   "scope": "mixed"
+  },
+  {
+   "node_id": 432,
+   "type": "pull_request",
+   "external_id": "5818",
+   "scope": "mixed"
+  },
+  {
+   "node_id": 631,
+   "type": "pull_request",
+   "external_id": "5874",
+   "scope": "other_thread"
+  }
+ ]
+}

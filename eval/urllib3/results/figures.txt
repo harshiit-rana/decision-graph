@@ -1,0 +1,78 @@
+
+== Corpus ==
+ pull_requests | issues | commits | releases | thread_clusters 
+---------------+--------+---------+----------+-----------------
+           458 |    121 |    1419 |       59 |             376
+(1 row)
+
+
+== Decisions (5.1) ==
+coverage is Decisions over thread_clusters above; this measures precision on none of it
+ decisions | explicit_status | reconstructed_status | pct_of_threads 
+-----------+-----------------+----------------------+----------------
+        28 |              12 |                   16 |            7.4
+(1 row)
+
+
+== Evidence tiers (5.4) ==
+a thread counts once however many corroborated edges it carries
+file edges (modifies #148, renamed_from #149) are left out: no answer rests on them; see Files below
+     tier     | edges | threads 
+--------------+-------+---------
+ corroborated |   809 |      56
+ explicit     |  6265 |     376
+(2 rows)
+
+
+== Files (#148): what the local clone says each commit changed ==
+ file_nodes | modifies_edges | renamed_from_edges | commits_read | commits_not_in_clone 
+------------+----------------+--------------------+--------------+----------------------
+        588 |           6652 |                 11 |         1419 |                    0
+(1 row)
+
+
+== The four corroboration categories, as populated on this repo ==
+the tier needs 3 of 4, so the smallest of these is what bounds it
+ declared_closes | structural_implements | attested_reviews | threads_with_review | threads_in_release_notes 
+-----------------+-----------------------+------------------+---------------------+--------------------------
+             248 |                  1272 |              310 |                 206 |                       32
+(1 row)
+
+
+== Decisions whose thread_key names a pull request that never merged ==
+not a defect in the graph -- the key names the CLUSTER, chosen order-independently
+as PR-preferring-then-lowest-number, and where a change took two attempts that is
+the abandoned one. It is why a trace must print the credited implementer (#19).
+ pr_keyed_decisions | names_an_unmerged_pr 
+--------------------+----------------------
+                 28 |                   11
+(1 row)
+
+
+== Issue outcomes ==
+not_planned is the rejected-decision category the roadmap note is about: real
+decisions v1 cannot express, because 5.1 Validation requires that work landed
+ state_reason | state  | count 
+--------------+--------+-------
+ (none)       | open   |    55
+ completed    | closed |    54
+ not_planned  | closed |    11
+ reopened     | open   |     1
+(4 rows)
+
+
+== The reference queue (issues #3, #61) ==
+ edge_type  | open_refs | target_outside_window | retracted 
+------------+-----------+-----------------------+-----------
+ closes     |        30 |                    30 |         0
+ references |       526 |                   526 |         0
+(2 rows)
+
+
+== Repository properties the README lists as limitations ==
+each is a property of the target repo or a v1 scope boundary, not a defect
+ ownership_edges | wiki_pages | inferred_edges 
+-----------------+------------+----------------
+              20 |          0 |              0
+(1 row)
+

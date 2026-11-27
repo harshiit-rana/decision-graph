@@ -1,0 +1,38 @@
+== Decision threads, corroborated or not, with their PRs and issues
+ node_id |    status     |    thread_key    | prs  | issues | corroborated 
+---------+---------------+------------------+------+--------+--------------
+    6686 | reconstructed | thread:1:pr-1496 | 1496 | 1368   | t
+    6691 | explicit      | thread:1:pr-3711 | 3711 | 3710   | t
+    6692 | explicit      | thread:1:pr-3732 | 3732 | 3731   | t
+    6693 | reconstructed | thread:1:pr-3735 | 3736 | 3734   | t
+    6694 | reconstructed | thread:1:pr-3769 | 3769 | 3764   | t
+    6695 | explicit      | thread:1:pr-3780 | 3780 | 3779   | t
+    6687 | explicit      | thread:1:pr-2651 | 3786 | 2577   | t
+    6699 | reconstructed | thread:1:pr-3788 | 3788 | 3510   | t
+    6701 | reconstructed | thread:1:pr-3794 | 3797 | 3793   | t
+    6690 | reconstructed | thread:1:pr-3647 | 4960 | 3636   | t
+    6709 | reconstructed | thread:1:pr-4978 | 4978 | 4971   | t
+    6710 | reconstructed | thread:1:pr-4984 | 4984 | 4980   | t
+    6711 | explicit      | thread:1:pr-4989 | 4989 | 3594   | t
+    6712 | reconstructed | thread:1:pr-4990 | 4990 | 3719   | f
+    6704 | explicit      | thread:1:pr-3801 | 5031 | 3785   | t
+    6703 | reconstructed | thread:1:pr-3796 | 5054 | 3789   | t
+    6706 | explicit      | thread:1:pr-4948 | 5055 | 4945   | t
+    6713 | explicit      | thread:1:pr-4992 | 5057 | 3289   | t
+    6721 | explicit      | thread:1:pr-5060 | 5062 | 5059   | t
+    6723 | explicit      | thread:1:pr-5102 | 5102 | 5077   | t
+    6724 | explicit      | thread:1:pr-5103 | 5103 | 5099   | t
+    6718 | reconstructed | thread:1:pr-5032 | 5120 | 3546   | t
+    6719 | reconstructed | thread:1:pr-5033 | 5182 | 3677   | t
+    6729 | explicit      | thread:1:pr-5212 | 5212 | 5211   | t
+    6731 | reconstructed | thread:1:pr-5254 | 5254 | 5206   | t
+    6732 | reconstructed | thread:1:pr-5271 | 5271 | 5268   | t
+    6734 | reconstructed | thread:1:pr-5276 | 5276 | 5275   | t
+    6740 | reconstructed | thread:1:pr-5347 | 5347 | 5346   | t
+(28 rows)
+
+== Decision PRs authored by a bot
+ external_id | title 
+-------------+-------
+(0 rows)
+

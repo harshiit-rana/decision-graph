@@ -1,0 +1,6 @@
+2057 of 2057 identifier forms resolve to the same node
+  issue         121 of 121
+  pull_request  458 of 458
+  commit        1419 of 1419
+  release       59 of 59
+not scored (not a query start): codeowners_scope 5, comment 1015, decision 28, file 588, person 479, workflow 11

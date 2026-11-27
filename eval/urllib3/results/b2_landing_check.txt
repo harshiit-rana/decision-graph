@@ -1,0 +1,42 @@
+B2 threads: 33. Asking GitHub whether their commits reached main.
+
+  thread:1:pr-3233     issue #1338     no      00b2d87:unreachable, 086d984:unreachable, 1e65c8c:unreachable, 2c8f936:unreachable, 4628355:unreachable, 4771b4e:unreachable, 578ce47:unreachable, 6a8420c:unreachable, 6bf8120:unreachable, 707caa0:unreachable, 77c1572:unreachable, 78ac5b4:unreachable, 7957342:unreachable, 7a3b57f:unreachable, 7b5762d:unreachable, 8979973:unreachable, 9ed3a5c:unreachable, a7f50ea:unreachable, aae7a70:unreachable, c0d6fcc:unreachable, cfbafe3:unreachable, d9d75a5:unreachable, de82120:unreachable, decdc12:unreachable, e2ab1e9:unreachable, eb15bcf:unreachable, ec0653d:unreachable, f026613:unreachable, f6058f7:unreachable, f6a460e:unreachable
+  thread:1:pr-3476     issue #3294,3300,3301,3303 no      102006b:unreachable, 2ab5584:unreachable, 2b0fc6c:unreachable, 2baae98:unreachable, 2edf149:unreachable, 418898f:unreachable, 4bcce76:unreachable, 53b0a66:unreachable, 667d0b3:unreachable, 6be3162:unreachable, b0b33c9:unreachable, b4594eb:unreachable, d112d1d:unreachable, ed09e08:unreachable, f655efa:unreachable
+  thread:1:pr-3781     issue #3675     no      59f4599:unreachable, 70e3045:unreachable, 8166ba9:unreachable, 9cd61f1:unreachable, a79f70c:unreachable, b8416bf:unreachable, c4941c4:unreachable, f66be87:unreachable
+  thread:1:pr-3783     issue #624      no      017a2e2:unreachable, 0cd18d5:unreachable, 1f9e352:unreachable, 20374a9:unreachable, 2152da6:unreachable, 31a214f:unreachable, 4b20aec:unreachable, 5156f49:unreachable, 5272904:unreachable, 5750452:unreachable, 5f9d64f:unreachable, 7e4bc56:unreachable, 8293cba:unreachable, 8e073e9:unreachable, 9f07b8e:unreachable, a35bdd6:unreachable, b346acf:unreachable, b37de9d:unreachable, ca09286:unreachable, eda55de:unreachable
+  thread:1:pr-3787     issue #3520     no      2abc299:unreachable, 5004fdb:unreachable, 7daa1e9:unreachable, 89a64d5:unreachable
+  thread:1:pr-3792     issue #3047,3072,3676 no      09464da:unreachable, 1277d62:unreachable, 1db5c6f:unreachable, 1eb652f:unreachable, 244d519:unreachable, 287d2db:unreachable, 2f7b006:unreachable, 366010b:unreachable, 37f904c:unreachable, 3ce31f1:unreachable, 3d542d8:unreachable, 4584dbc:unreachable, 46b09de:unreachable, 474fae2:unreachable, 4b5cf48:unreachable, 4f62559:unreachable, 5467eb2:unreachable, 56222eb:unreachable, 591db71:unreachable, 596f042:unreachable, 5a504bd:unreachable, 6045c42:unreachable, 61d0182:unreachable, 6312fed:unreachable, 6715612:unreachable, 6f0a944:unreachable, 745f206:unreachable, 839ce46:unreachable, 883acf4:unreachable, 8dcac07:unreachable, 9ece8bf:unreachable, a1bc58f:unreachable, a931b70:unreachable, b1ed4c8:unreachable, b58d23c:unreachable, c0d0a88:unreachable, c1fb1e0:unreachable, ce09f45:unreachable, d075b7e:unreachable, d350fb8:unreachable, d37d82c:unreachable, d3f7b68:unreachable, d4efbd4:unreachable, e2cb5da:unreachable, e4b114f:unreachable, eedad1d:unreachable
+  thread:1:pr-3795     issue #3291     no      3fdc740:unreachable, 77660f0:unreachable, 8fdad6a:unreachable, a7a460d:unreachable, d6a57fc:unreachable, e15ba74:unreachable, e7cbee9:unreachable, ea75f7a:unreachable
+  thread:1:pr-4946     issue #1362     no      0200113:unreachable, 0561944:unreachable, 0a3afb2:unreachable, 18a5cfb:unreachable, 1b6bf09:unreachable, 1e47bf8:unreachable, 2368665:unreachable, 2f85e5b:unreachable, 32b3e6b:unreachable, 3364cb4:unreachable, 339d79d:unreachable, 33ad7b5:unreachable, 4cd943d:unreachable, 5068ab4:unreachable, 58b99ea:unreachable, 7794d0b:unreachable, 7ea8008:unreachable, 7f33cde:unreachable, 95cf0ce:unreachable, 97228a5:unreachable, 9b2e038:unreachable, 9f80aee:unreachable, aa3145a:unreachable, ab03281:unreachable, b06848d:unreachable, beb64c8:unreachable, c117aa2:unreachable, c19a91e:unreachable, c85dc6d:unreachable, d05a838:unreachable, d4fb2a8:unreachable, f0d6aa0:unreachable, f56c19e:unreachable, f614a0f:unreachable, f6a1032:unreachable
+  thread:1:pr-4962     issue #4961     no      15c13af:unreachable, 8456785:unreachable, 9986c43:unreachable, ae81f84:unreachable
+  thread:1:pr-4966     issue #4965     no      0d5f94f:unreachable, 19fd613:unreachable, 8af59c6:unreachable
+  thread:1:pr-4999     issue #1999     no      00ea5b4:unreachable, 0991814:unreachable, 0f14e25:unreachable, 10c2eff:unreachable, 11da77a:unreachable, 1eaa766:unreachable, 217ba4e:unreachable, 2544f6c:unreachable, 284bcd9:unreachable, 2d5aae4:unreachable, 2e12e26:unreachable, 3738aab:unreachable, 44a33f4:unreachable, 5a7f1fb:unreachable, 5ec533d:unreachable, 73c0998:unreachable, 80f53aa:unreachable, 93efee5:unreachable, a131bc0:unreachable, b409865:unreachable, ba24935:unreachable, c42b20b:unreachable, c953577:unreachable, d481c24:unreachable, e48862f:unreachable, fb70668:unreachable, fcfc931:unreachable, fd15509:unreachable
+  thread:1:pr-5001     issue #3299     no      0222836:unreachable, 5d4384b:unreachable, 83ba1a0:unreachable, f45e961:unreachable
+  thread:1:pr-5016     issue #3689     no      ed6490d:unreachable
+  thread:1:pr-5046     issue #5044     no      103954c:unreachable, 12b0bb3:unreachable, 169f169:unreachable, 295bde6:unreachable, 55d889c:unreachable, 6187fc6:unreachable, 6fd7feb:unreachable, 86c9138:unreachable, 8a8b672:unreachable, abbdf5b:unreachable, b179115:unreachable, b6fbfaa:unreachable, c4f75a6:unreachable, c502b2e:unreachable, e2ae5e2:unreachable, e4d8852:unreachable, ec2b22a:unreachable, fcfb43d:unreachable, ff6022f:unreachable, ffa8d37:unreachable
+  thread:1:pr-5109     issue #5107     no      153272e:unreachable, 86ecbc2:unreachable, ea464e6:unreachable
+  thread:1:pr-5168     issue #5167     no      9f40859:unreachable
+  thread:1:pr-5186     issue #5181     no      0590c3d:unreachable, 11d47d0:unreachable, 3725624:unreachable, 8993425:unreachable, 9acf852:unreachable, a37fe1a:unreachable, c406ea1:unreachable, d29fcb6:unreachable, e1442a0:unreachable, e99a87a:unreachable
+  thread:1:pr-5210     issue #3583     no      4d69880:unreachable, bd2b407:unreachable, c3be0b9:unreachable, dd56a4e:unreachable
+  thread:1:pr-5249     issue #5248     no      500640d:unreachable, 92fa9c0:unreachable
+  thread:1:pr-5273     issue #5272     no      45ccf75:unreachable, 6073388:unreachable
+  thread:1:pr-5286     issue #1981     no      3382c0f:unreachable, 54953c0:unreachable, 6ce7b5b:unreachable, 9b0bf9d:unreachable, a2f9cf0:unreachable, acadf35:unreachable
+  thread:1:pr-5318     issue #5317     no      2aa9ac2:unreachable, 42ffa94:unreachable, 533e6b2:unreachable, db5ed41:unreachable
+  thread:1:pr-5325     issue #5324     no      2ad4d48:unreachable, 639df57:unreachable, 6b079fd:unreachable, a7c5ed3:unreachable
+  thread:1:pr-5340     issue #5337     no      2550868:unreachable, 7e38659:unreachable
+  thread:1:pr-5349     issue #2730     no      48a039f:unreachable
+  thread:1:pr-5351     issue #5342     no      20ba222:unreachable, 6e0afe3:unreachable, 8267939:unreachable, f853f10:unreachable
+  thread:1:pr-5364     issue #3723     no      aa25e9d:unreachable
+  thread:1:pr-5365     issue #5362     no      8070239:unreachable, d213aad:unreachable, f1f3454:unreachable
+  thread:1:pr-5367     issue #5366     no      88d3fbe:unreachable, c043a94:unreachable, fbdcad0:unreachable
+  thread:1:pr-5374     issue #5280     no      1201799:unreachable, 184ade3:unreachable, 42b5dbb:unreachable
+  thread:1:pr-5375     issue #5373     no      03136cd:unreachable, 0c7211c:unreachable, 2a782e6:unreachable, 464d878:unreachable, 961e2cb:unreachable, b664571:unreachable, bdbaeaa:unreachable, c0f1290:unreachable, d52dfca:unreachable
+  thread:1:pr-5389     issue #5387     no      3696082:unreachable, 8e4da68:unreachable
+  thread:1:pr-5391     issue #5380     no      8516052:unreachable, badf970:unreachable
+
+No recall gap. Every B2 commit diverged from main, so the landing gate was right
+on all of them and B2 holds no actual miss on this corpus.
+
+Read with the F check in recall_audit.sql: F empty and B2 clear together mean the
+rubric has no detectable miss here. Neither says coverage is high -- 158 threads
+reference no issue at all, and that is the binding limit.

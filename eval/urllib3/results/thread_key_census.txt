@@ -1,0 +1,403 @@
+CREATE VIEW
+CREATE VIEW
+
+== Frame ==
+   bucket A is every thread with no issue; the census is the subset that also has a
+   merged PR, i.e. the only ones where finding the motivation would change the verdict.
+ census_threads | merged_prs_in_frame | bucket_a_total 
+----------------+---------------------+----------------
+            136 |                 136 |            265
+(1 row)
+
+
+== Census: every merged PR whose thread holds no issue ==
+    thread_key    |  pr  |   merged   |                           title                            
+------------------+------+------------+------------------------------------------------------------
+ thread:1:pr-2798 | 2798 | 2022-11-14 | Standardize HTTPResponse.read(X) behavior regardless of co
+ thread:1:pr-3202 | 3202 | 2023-11-21 | Move test_skip_header to test/test_connection.py
+ thread:1:pr-3217 | 3217 | 2023-11-29 | Migrate TestHTTPS to Hypercorn
+ thread:1:pr-3696 | 3696 | 2025-10-23 | Support Python 3.14t
+ thread:1:pr-3718 | 3718 | 2026-05-19 | Add pyOpenSSL and PySocks to mypy checks
+ thread:1:pr-3720 | 3720 | 2026-02-21 | Drop Python 3.9
+ thread:1:pr-3725 | 3725 | 2025-12-03 | Bump actions/setup-python from 6.0.0 to 6.1.0
+ thread:1:pr-3727 | 3727 | 2025-12-19 | README: Add more emphasis on security and longevity
+ thread:1:pr-3730 | 3730 | 2025-12-05 | Release 2.6.0
+ thread:1:pr-3733 | 3733 | 2025-12-08 | Release 2.6.1
+ thread:1:pr-3740 | 3740 | 2025-12-11 | Release 2.6.2
+ thread:1:pr-3742 | 3742 | 2025-12-19 | Bump actions/setup-node from 6.0.0 to 6.1.0
+ thread:1:pr-3743 | 3743 | 2025-12-29 | Handle massive values in Retry-After when calculating time
+ thread:1:pr-3746 | 3746 | 2025-12-20 | Mention experimental features in the security policy
+ thread:1:pr-3747 | 3747 | 2025-12-30 | Move "v2.0 Migration Guide" to the end of the table of con
+ thread:1:pr-3748 | 3748 | 2025-12-24 | Bump actions/upload-artifact from 5.0.0 to 6.0.0
+ thread:1:pr-3749 | 3749 | 2025-12-24 | Bump actions/download-artifact from 6.0.0 to 7.0.0
+ thread:1:pr-3750 | 3750 | 2025-12-24 | Bump actions/cache from 4.3.0 to 5.0.1
+ thread:1:pr-3752 | 3752 | 2025-12-30 | Patch VerifiedHTTPSConnection for emscripten
+ thread:1:pr-3755 | 3755 | 2026-01-07 | Fix Scorecard issues related to vulnerable dev dependencie
+ thread:1:pr-3756 | 3756 | 2026-01-07 | Clarify the mechanism that enables Nagle's algorithm for p
+ thread:1:pr-3757 | 3757 | 2026-01-07 | Release 2.6.3
+ thread:1:pr-3760 | 3760 | 2026-01-21 | Bump astral-sh/setup-uv from 7.1.0 to 7.2.0
+ thread:1:pr-3763 | 3763 | 2026-02-12 | Switch deprecation warnings to `FutureWarning` and resched
+ thread:1:pr-3765 | 3765 | 2026-01-27 | Bump actions/setup-node from 6.1.0 to 6.2.0
+ thread:1:pr-3767 | 3767 | 2026-02-03 | Bump actions/setup-python from 6.1.0 to 6.2.0
+ thread:1:pr-3772 | 3772 | 2026-02-12 | docs: fix broken link in HTTPResponse.tell docstring
+ thread:1:pr-3777 | 3777 | 2026-02-26 | Bump the minimum supported pyOpenSSL version to 19.0.0
+ thread:1:pr-3778 | 3778 | 2026-02-26 | Add link to the 2025 annual report to documentation
+ thread:1:pr-3790 | 3790 | 2026-03-15 | Bump actions/upload-artifact from 6.0.0 to 7.0.0
+ thread:1:pr-3791 | 3791 | 2026-03-11 | Bump actions/setup-node from 6.2.0 to 6.3.0
+ thread:1:pr-3799 | 3799 | 2026-03-20 | Add Iterable[str] to input body type
+ thread:1:pr-3800 | 3800 | 2026-03-26 | Bump actions/download-artifact from 7.0.0 to 8.0.1
+ thread:1:pr-4952 | 4952 | 2026-04-04 | Fix parsing behavior for ambiguous paths
+ thread:1:pr-4954 | 4954 | 2026-04-01 | Allow using setuptools_scm 10
+ thread:1:pr-4957 | 4957 | 2026-04-08 | Bump github/codeql-action from 4.31.0 to 4.35.1
+ thread:1:pr-4958 | 4958 | 2026-04-08 | Bump astral-sh/setup-uv from 7.2.0 to 8.0.0
+ thread:1:pr-4964 | 4964 | 2026-04-22 | Fix `nox -s docs` error
+ thread:1:pr-4967 | 4967 | 2026-04-29 | Prevent content caching after a partial read
+ thread:1:pr-4968 | 4968 | 2026-04-22 | Bump pypa/gh-action-pypi-publish from 1.13.0 to 1.14.0
+ thread:1:pr-4970 | 4970 | 2026-05-07 | Fix a misleading example for `ProxyManager`
+ thread:1:pr-4972 | 4972 | 2026-04-29 | Bump dev dependencies
+ thread:1:pr-4973 | 4973 | 2026-04-29 | Upgrade `setup-chrome` and `setup-firefox` to fix warnings
+ thread:1:pr-4976 | 4976 | 2026-04-29 | Bump astral-sh/setup-uv from 8.0.0 to 8.1.0
+ thread:1:pr-4977 | 4977 | 2026-04-29 | Bump actions/setup-node from 6.3.0 to 6.4.0
+ thread:1:pr-4979 | 4979 | 2026-04-29 | Drop support for EOL PyPy3.10
+ thread:1:pr-4985 | 4985 | 2026-05-07 | Release 2.7.0
+ thread:1:pr-4986 | 4986 | 2026-05-07 | Release process template: TODO to publish advisories
+ thread:1:pr-4987 | 4987 | 2026-05-08 | Fix issue number for `FutureWarning` in the changelog
+ thread:1:pr-5019 | 5019 | 2026-05-19 | HTTPResponse: drain_conn in 64KiB chunks to avoid overload
+ thread:1:pr-5020 | 5020 | 2026-08-03 | Unfold obsolete folded response header values
+ thread:1:pr-5029 | 5029 | 2026-05-19 | Make `is_ipaddress` detect non-standard forms of IPv4 addr
+ thread:1:pr-5067 | 5067 | 2026-05-30 | Provide a link to our security policy from README
+ thread:1:pr-5071 | 5071 | 2026-06-18 | Fix port-zero handling
+ thread:1:pr-5072 | 5072 | 2026-06-03 | Revert "Switch to nightly PyPy3.11 in CI for now"
+ thread:1:pr-5075 | 5075 | 2026-06-03 | Bump github/codeql-action from 4.35.1 to 4.36.0
+ thread:1:pr-5079 | 5079 | 2026-06-06 | Strip fragments from absolute request targets
+ thread:1:pr-5083 | 5083 | 2026-10-27 | validate Content-Length and chunk-size before int conversi
+ thread:1:pr-5086 | 5086 | 2026-06-17 | Bump astral-sh/setup-uv from 8.1.0 to 8.2.0
+ thread:1:pr-5091 | 5091 | 2026-07-06 | Port "Reject CR/LF in HTTP tunnel request headers"
+ thread:1:pr-5093 | 5093 | 2026-07-30 | HTTPSConnection: Prefer proxy verify policy for the proxy 
+ thread:1:pr-5094 | 5094 | 2026-07-01 | Don't parameterize tests using non-Collection iterables
+ thread:1:pr-5095 | 5095 | 2026-07-01 | Reject invalid URL hosts
+ thread:1:pr-5096 | 5096 | 2026-06-30 | Bump actions/checkout from 6.0.0 to 7.0.0
+ thread:1:pr-5097 | 5097 | 2026-07-31 | Deal with ssl.PROTOCOL_TLSv1 removal from Python built wit
+ thread:1:pr-5101 | 5101 | 2026-08-03 | Preserve explicit port 0 in connection_from_url and HTTP/2
+ thread:1:pr-5104 | 5104 | 2026-07-07 | Bump actions/cache from 5.0.1 to 6.1.0
+ thread:1:pr-5105 | 5105 | 2026-07-07 | Bump actions/setup-python from 6.2.0 to 6.3.0
+ thread:1:pr-5116 | 5116 | 2026-07-14 | Bump astral-sh/setup-uv from 8.2.0 to 8.3.0
+ thread:1:pr-5126 | 5126 | 2026-10-21 | Compare redirect origin against the request URL, not the p
+ thread:1:pr-5127 | 5127 | 2026-07-21 | Bump github/codeql-action from 4.36.0 to 4.37.0
+ thread:1:pr-5130 | 5130 | 2026-07-21 | Bump actions/setup-node from 6.4.0 to 7.0.0
+ thread:1:pr-5135 | 5135 | 2026-07-30 | Bump actions/setup-python from 6.3.0 to 7.0.0
+ thread:1:pr-5140 | 5140 | 2026-08-02 | Add an unique extra attribute to retrying warning (so pip 
+ thread:1:pr-5142 | 5142 | 2026-08-04 | Bump astral-sh/setup-uv from 8.3.0 to 9.0.0
+ thread:1:pr-5145 | 5145 | 2026-08-06 | Declare support for Python 3.15
+ thread:1:pr-5161 | 5161 | 2026-09-09 | Drop request body framing state on 303 redirects
+ thread:1:pr-5165 | 5165 | 2026-09-04 | Set up Dependabot for pre-commit actions
+ thread:1:pr-5166 | 5166 | 2026-09-01 | Fix `emscripten(firefox)` tests
+ thread:1:pr-5171 | 5171 | 2026-09-04 | docs: fix Brotli PyPI link
+ thread:1:pr-5177 | 5177 | 2026-10-27 | replace bare CR/LF and NUL in response header values with 
+ thread:1:pr-5178 | 5178 | 2026-08-26 | Bump astral-sh/setup-uv from 9.0.0 to 10.0.1
+ thread:1:pr-5179 | 5179 | 2026-08-26 | Bump browser-actions/setup-chrome from 2.1.1 to 2.2.0
+ thread:1:pr-5187 | 5187 | 2026-09-01 | Bump gh-action-pypi-publish to 1.14.2 to fix the publish j
+ thread:1:pr-5194 | 5194 | 2026-09-02 | Bump ossf/scorecard-action to v2.4.4 to fix CI
+ thread:1:pr-5209 | 5209 | 2026-09-04 | Avoid repeated response decoder initialization
+ thread:1:pr-5213 | 5213 | 2026-09-04 | Bump the pre-commit group with 5 updates
+ thread:1:pr-5214 | 5214 | 2026-09-07 | Make Dependabot open grouped PRs for Actions
+ thread:1:pr-5221 | 5221 | 2026-09-09 | Speed up URL percent encoding with an ASCII fast path
+ thread:1:pr-5223 | 5223 | 2026-09-09 | Deprecate using an empty collection to indicate retries on
+ thread:1:pr-5224 | 5224 | 2026-09-07 | Bump https://github.com/zizmorcore/zizmor-pre-commit from 
+ thread:1:pr-5225 | 5225 | 2026-09-07 | Bump the github-actions group with 6 updates
+ thread:1:pr-5232 | 5232 | 2026-09-11 | Assert on the ALPN extension in test_tunnel_sets_http_11_a
+ thread:1:pr-5234 | 5234 | 2026-09-09 | Give the memory-limited response tests room for allocation
+ thread:1:pr-5239 | 5239 | 2026-09-11 | Read the request body in dummyserver handlers that ignore 
+ thread:1:pr-5247 | 5247 | 2026-09-13 | Test pickling of `InvalidChunkLength`
+ thread:1:pr-5252 | 5252 | 2026-09-13 | Add policy on duplicate pull requests
+ thread:1:pr-5253 | 5253 | 2026-09-13 | Share security policy between GitHub and Read the Docs
+ thread:1:pr-5255 | 5255 | 2026-09-15 | Fix loading unencrypted client keys with a password in pyO
+ thread:1:pr-5256 | 5256 | 2026-09-16 | Fix a `nox -s docs` warning
+ thread:1:pr-5257 | 5257 | 2026-09-16 | Release 2.8.0
+ thread:1:pr-5258 | 5258 | 2026-09-16 | Skip `test_read_chunked_with_trailing_data_does_not_hang` 
+ thread:1:pr-5260 | 5260 | 2026-09-25 | Fix several issues with IPv6 and IPv6 zone IDs
+ thread:1:pr-5261 | 5261 | 2026-09-29 | Make trustme a test dependency
+ thread:1:pr-5262 | 5262 | 2026-09-18 | dummyserver leaks sockets when a port bind is retried
+ thread:1:pr-5263 | 5263 | 2026-10-15 | Run tests in parallel
+ thread:1:pr-5264 | 5264 | 2026-09-20 | Parallelize botocore tests
+ thread:1:pr-5266 | 5266 | 2026-09-22 | Fix flaky SSL socket termination test on Windows
+ thread:1:pr-5267 | 5267 | 2026-09-20 | Fix tautological assertion in test_default_pool_key_funcs_
+ thread:1:pr-5269 | 5269 | 2026-09-22 | Document upload buffering and `blocksize` tuning
+ thread:1:pr-5274 | 5274 | 2026-09-23 | Handle ConnectionAbortedError in SSL socket test
+ thread:1:pr-5277 | 5277 | 2026-09-29 | Prevent SIGALRM from terminating macOS test runs
+ thread:1:pr-5279 | 5279 | 2026-10-04 | Return an empty bytes object from SSLTransport reads at a 
+ thread:1:pr-5287 | 5287 | 2026-10-01 | Speed up single-value header handling in HTTPConnection.pu
+ thread:1:pr-5288 | 5288 | 2026-11-25 | Fix typos
+ thread:1:pr-5289 | 5289 | 2026-10-03 | Pass server_hostname in test_start_closed_socket
+ thread:1:pr-5292 | 5292 | 2026-10-03 | Bump the github-actions group with 4 updates
+ thread:1:pr-5293 | 5293 | 2026-10-03 | Bump the pre-commit group with 5 updates
+ thread:1:pr-5304 | 5304 | 2026-10-08 | Avoid unnecessary copy in single-output gzip decompression
+ thread:1:pr-5305 | 5305 | 2026-10-22 | Avoid overflow in retry backoff calculation
+ thread:1:pr-5307 | 5307 | 2026-10-15 | Only enable Memray options when the pytest plugin is insta
+ thread:1:pr-5310 | 5310 | 2026-10-21 | Raise InvalidHeader for an out of range Retry-After date
+ thread:1:pr-5313 | 5313 | 2026-10-15 | Fix fingerprint verification test on PyPy 8.0.1
+ thread:1:pr-5314 | 5314 | 2026-10-23 | Speed up parse_url() by ~28% for common ASCII hosts and pl
+ thread:1:pr-5315 | 5315 | 2026-11-11 | Fix gzip multi-member decoding after a bounded read
+ thread:1:pr-5316 | 5316 | 2026-11-12 | Flush the decoder at EOF in HTTPResponse.read(amt)
+ thread:1:pr-5327 | 5327 | 2026-10-21 | Pin Python to 3.14 in the downstream GHA workflow
+ thread:1:pr-5329 | 5329 | 2026-10-22 | Correct the HTTPHeaderDict.add combine example
+ thread:1:pr-5330 | 5330 | 2026-10-22 | Honor Retry-After on PoolManager redirects
+ thread:1:pr-5331 | 5331 | 2026-10-22 | docs: set the JSON content type in the orjson example
+ thread:1:pr-5344 | 5344 | 2026-11-15 | Reject decoding mode switches before consuming response da
+ thread:1:pr-5353 | 5353 | 2026-11-02 | Bump the github-actions group with 10 updates
+ thread:1:pr-5360 | 5360 | 2026-11-11 | Upgrade dev dependencies to fix alerts
+ thread:1:pr-5372 | 5372 | 2026-11-11 | Run dummyserver tests over both HTTP and HTTPS
+ thread:1:pr-5376 | 5376 | 2026-11-13 | Bump Ubuntu and macOS versions in CI and Read the Docs
+ thread:1:pr-949  | 949  | 2016-08-29 | Add `enforce_content_length` for responses
+(136 rows)
+
+
+== Candidate motivations, by title similarity ==
+   A suggestion for a human reader. It cannot confirm a pair, and an empty result is
+   not evidence that a thread has no motivation -- only that titles did not connect it.
+    thread_key    |  pr  | issue |  sim  | opened_days_before_merge | issue_state |                 issue_title                  
+------------------+------+-------+-------+--------------------------+-------------+----------------------------------------------
+ thread:1:pr-3202 | 3202 | 1999  | 0.170 |                     1152 |             | Construct [Proxy-]Authorization headers from
+ thread:1:pr-3202 | 3202 | 2936  | 0.165 |                      252 | completed   | ProxyManager doesn't honor HTTPConnection.de
+ thread:1:pr-3202 | 3202 | 3038  | 0.155 |                      187 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-3217 | 3217 | 3196  | 0.510 |                       12 | completed   | Migrate HTTPDummyServerTestCase to Hypercorn
+ thread:1:pr-3217 | 3217 | 3038  | 0.156 |                      195 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-3696 | 3696 | 3562  | 0.250 |                      247 | completed   | support http3 quic
+ thread:1:pr-3696 | 3696 | 3000  | 0.222 |                      907 | reopened    | Add support for HTTP/2
+ thread:1:pr-3696 | 3696 | 3548  | 0.179 |                      285 | completed   |  Please add support for the `QUERY` HTTP met
+ thread:1:pr-3718 | 3718 | 2206  | 0.163 |                     1839 |             | Please consider switching SOCKS backend away
+ thread:1:pr-3718 | 3718 | 3762  | 0.155 |                      118 |             | Add property-based testing and continuous fu
+ thread:1:pr-3725 | 3725 | 2206  | 0.224 |                     1673 |             | Please consider switching SOCKS backend away
+ thread:1:pr-3725 | 3725 | 3375  | 0.161 |                      605 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3725 | 3725 | 1999  | 0.155 |                     1895 |             | Construct [Proxy-]Authorization headers from
+ thread:1:pr-3742 | 3742 | 3375  | 0.165 |                      620 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3743 | 3743 | 3546  | 0.232 |                      354 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-3743 | 3743 | 1338  | 0.200 |                     2845 |             | Retry.get_retry_after does't respect time-ou
+ thread:1:pr-3743 | 3743 | 2911  | 0.174 |                     1061 |             | Debug line to let users know how long to wai
+ thread:1:pr-3746 | 3746 | 1451  | 0.212 |                     2630 | completed   | Remove/fix all deprecated features in the ss
+ thread:1:pr-3747 | 3747 | 2580  | 0.152 |                     1391 | completed   | Allow tweaking the presentation style of log
+ thread:1:pr-3748 | 3748 | 3375  | 0.172 |                      626 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3749 | 3749 | 3375  | 0.169 |                      625 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3750 | 3750 | 3375  | 0.153 |                      625 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3752 | 3752 | 2730  | 0.181 |                     1219 |             | HTTPConnectionPool._prepare_proxy is empty
+ thread:1:pr-3752 | 3752 | 3675  | 0.169 |                      109 |             | Add possibility to pass a custom `create_con
+ thread:1:pr-3752 | 3752 | 1269  | 0.165 |                     3023 | completed   | Connection fails via https when certificate 
+ thread:1:pr-3755 | 3755 | 1451  | 0.211 |                     2648 | completed   | Remove/fix all deprecated features in the ss
+ thread:1:pr-3755 | 3755 | 3594  | 0.176 |                      267 | completed   | Possible improvements to dependency groups
+ thread:1:pr-3756 | 3756 | 3299  | 0.161 |                      717 |             | Add HTTP/2 support for forwarding proxies
+ thread:1:pr-3763 | 3763 | 1451  | 0.253 |                     2683 | completed   | Remove/fix all deprecated features in the ss
+ thread:1:pr-3763 | 3763 | 3301  | 0.178 |                      752 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-3765 | 3765 | 3375  | 0.161 |                      659 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3767 | 3767 | 2206  | 0.218 |                     1734 |             | Please consider switching SOCKS backend away
+ thread:1:pr-3767 | 3767 | 3375  | 0.157 |                      667 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3767 | 3767 | 1999  | 0.152 |                     1956 |             | Construct [Proxy-]Authorization headers from
+ thread:1:pr-3772 | 3772 | 3294  | 0.243 |                      753 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-3772 | 3772 | 3300  | 0.184 |                      752 |             | Add support for streaming HTTP/2 responses
+ thread:1:pr-3772 | 3772 | 3723  | 0.169 |                       78 |             | `JsNull` not handled in emscripten response 
+ thread:1:pr-3777 | 3777 | 3548  | 0.155 |                      411 | completed   |  Please add support for the `QUERY` HTTP met
+ thread:1:pr-3778 | 3778 | 3520  | 0.256 |                      462 |             | [Documentation] Add documentation for `asser
+ thread:1:pr-3778 | 3778 | 3038  | 0.152 |                     1014 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-3790 | 3790 | 3375  | 0.172 |                      707 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3791 | 3791 | 3375  | 0.161 |                      703 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-3799 | 3799 | 3798  | 0.522 |                        0 | completed   | _TYPE_BODY should include Iterable[str]
+ thread:1:pr-3799 | 3799 | 3038  | 0.182 |                     1036 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-3800 | 3800 | 3578  | 0.172 |                      360 |             | urllib3 2.x fails to download some pages tha
+ thread:1:pr-3800 | 3800 | 3375  | 0.165 |                      718 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-4954 | 4954 | 4949  | 0.523 |                        2 | completed   | Allow building with setuptools_scm v10
+ thread:1:pr-4967 | 4967 | 3636  | 0.253 |                      302 | completed   | Partial then full read with `decode_content=
+ thread:1:pr-4967 | 4967 | 2799  | 0.237 |                     1264 | not_planned | Do we flush the decoder when reaching EOF in
+ thread:1:pr-4967 | 4967 | 3546  | 0.167 |                      474 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-4970 | 4970 | 3546  | 0.227 |                      483 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-4970 | 4970 | 3299  | 0.176 |                      836 |             | Add HTTP/2 support for forwarding proxies
+ thread:1:pr-4970 | 4970 | 2936  | 0.159 |                     1150 | completed   | ProxyManager doesn't honor HTTPConnection.de
+ thread:1:pr-4972 | 4972 | 3594  | 0.167 |                      379 | completed   | Possible improvements to dependency groups
+ thread:1:pr-4973 | 4973 | 4971  | 0.164 |                        5 | completed   | Upgrade mypy to 1.20.2 or later
+ thread:1:pr-4977 | 4977 | 3375  | 0.161 |                      751 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-4979 | 4979 | 3768  | 0.318 |                       85 |             | Optional support for pyrtls
+ thread:1:pr-4979 | 4979 | 3000  | 0.293 |                     1096 | reopened    | Add support for HTTP/2
+ thread:1:pr-4979 | 4979 | 3299  | 0.232 |                      829 |             | Add HTTP/2 support for forwarding proxies
+ thread:1:pr-5019 | 5019 | 3294  | 0.207 |                      849 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-5019 | 5019 | 3513  | 0.174 |                      557 |             | Add support for BaseHTTPResponse to be used 
+ thread:1:pr-5019 | 5019 | 3793  | 0.164 |                       66 | completed   | `HTTPResponse.stream` can fall into infinite
+ thread:1:pr-5020 | 5020 | 1071  | 0.163 |                     3519 |             | feature request- capture ip address onto res
+ thread:1:pr-5020 | 5020 | 3300  | 0.162 |                      924 |             | Add support for streaming HTTP/2 responses
+ thread:1:pr-5029 | 5029 | 1641  | 0.160 |                     2516 | completed   | Can't connect to IPv6 Address with Zone ID
+ thread:1:pr-5029 | 5029 | 1071  | 0.157 |                     3443 |             | feature request- capture ip address onto res
+ thread:1:pr-5067 | 5067 | 2911  | 0.152 |                     1212 |             | Debug line to let users know how long to wai
+ thread:1:pr-5071 | 5071 | 3184  | 0.171 |                      953 |             | Handling of idle timeout (aws nat gateway fi
+ thread:1:pr-5071 | 5071 | 3294  | 0.170 |                      879 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-5072 | 5072 | 497   | 0.163 |                     4232 | completed   | Feature: Remove support for common names in 
+ thread:1:pr-5079 | 5079 | 2873  | 0.202 |                     1245 |             | Incorrectly strips trailing dot from absolut
+ thread:1:pr-5083 | 5083 | 3689  | 0.178 |                      381 |             | File-like object: Implement seek() and tell(
+ thread:1:pr-5091 | 5091 | 3719  | 0.213 |                      228 | completed   | Upgrade test/port_helpers.py
+ thread:1:pr-5091 | 5091 | 3072  | 0.187 |                     1114 |             | HttpHeaderDict does not support bytes object
+ thread:1:pr-5091 | 5091 | 3047  | 0.181 |                     1138 |             | Inconsistent typing for headers throughout t
+ thread:1:pr-5093 | 5093 | 2730  | 0.268 |                     1431 |             | HTTPConnectionPool._prepare_proxy is empty
+ thread:1:pr-5093 | 5093 | 2577  | 0.248 |                     1608 | completed   | Proxies should use proxy_ssl_context when co
+ thread:1:pr-5093 | 5093 | 2936  | 0.233 |                     1233 | completed   | ProxyManager doesn't honor HTTPConnection.de
+ thread:1:pr-5095 | 5095 | 3583  | 0.169 |                      450 |             | Retry warning should show host as well as ur
+ thread:1:pr-5096 | 5096 | 3375  | 0.169 |                      814 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5097 | 5097 | 1386  | 0.200 |                     2995 | completed   | Remove TLS13-* suites from DEFAULT_CIPHERS
+ thread:1:pr-5097 | 5097 | 5107  | 0.188 |                       23 |             | ValueError when reusing an ssl_context with 
+ thread:1:pr-5097 | 5097 | 5110  | 0.157 |                       22 | not_planned | VERIFY_X509_STRICT unconditionally set on Py
+ thread:1:pr-5101 | 5101 | 1999  | 0.241 |                     2137 |             | Construct [Proxy-]Authorization headers from
+ thread:1:pr-5101 | 5101 | 3301  | 0.224 |                      924 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5101 | 5101 | 2730  | 0.202 |                     1435 |             | HTTPConnectionPool._prepare_proxy is empty
+ thread:1:pr-5104 | 5104 | 3375  | 0.157 |                      820 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5105 | 5105 | 2206  | 0.218 |                     1888 |             | Please consider switching SOCKS backend away
+ thread:1:pr-5105 | 5105 | 3375  | 0.157 |                      820 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5105 | 5105 | 1999  | 0.152 |                     2110 |             | Construct [Proxy-]Authorization headers from
+ thread:1:pr-5126 | 5126 | 5052  | 0.163 |                      150 | completed   | Untrusted impersonation of the project at ur
+ thread:1:pr-5126 | 5126 | 1071  | 0.157 |                     3598 |             | feature request- capture ip address onto res
+ thread:1:pr-5127 | 5127 | 2206  | 0.151 |                     1903 |             | Please consider switching SOCKS backend away
+ thread:1:pr-5130 | 5130 | 3375  | 0.161 |                      835 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5135 | 5135 | 2206  | 0.218 |                     1911 |             | Please consider switching SOCKS backend away
+ thread:1:pr-5135 | 5135 | 3375  | 0.157 |                      843 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5135 | 5135 | 5110  | 0.153 |                       21 | not_planned | VERIFY_X509_STRICT unconditionally set on Py
+ thread:1:pr-5140 | 5140 | 3583  | 0.187 |                      482 |             | Retry warning should show host as well as ur
+ thread:1:pr-5145 | 5145 | 3768  | 0.304 |                      184 |             | Optional support for pyrtls
+ thread:1:pr-5145 | 5145 | 3000  | 0.279 |                     1195 | reopened    | Add support for HTTP/2
+ thread:1:pr-5145 | 5145 | 3299  | 0.224 |                      927 |             | Add HTTP/2 support for forwarding proxies
+ thread:1:pr-5161 | 5161 | 5181  | 0.157 |                       14 |             | PoolManager redirect loop loses file-like bo
+ thread:1:pr-5165 | 5165 | 5053  | 0.173 |                      103 | not_planned | Test set-up function fails to account for ed
+ thread:1:pr-5165 | 5165 | 3301  | 0.154 |                      956 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5165 | 5165 | 3546  | 0.150 |                      603 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-5166 | 5166 | 3723  | 0.169 |                      280 |             | `JsNull` not handled in emscripten response 
+ thread:1:pr-5177 | 5177 | 1362  | 0.253 |                     3115 | completed   | Whitespace is allowed within Header names, s
+ thread:1:pr-5177 | 5177 | 5272  | 0.203 |                       35 |             | HTTP/2 getresponse() crashes on RFC-legal no
+ thread:1:pr-5177 | 5177 | 5337  | 0.202 |                        3 |             | HTTPResponse.shutdown() does not stop a read
+ thread:1:pr-5179 | 5179 | 3375  | 0.151 |                      871 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5209 | 5209 | 2799  | 0.165 |                     1393 | not_planned | Do we flush the decoder when reaching EOF in
+ thread:1:pr-5209 | 5209 | 3723  | 0.160 |                      283 |             | `JsNull` not handled in emscripten response 
+ thread:1:pr-5209 | 5209 | 3294  | 0.151 |                      957 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-5214 | 5214 | 3594  | 0.160 |                      510 | completed   | Possible improvements to dependency groups
+ thread:1:pr-5214 | 5214 | 3676  | 0.157 |                      361 |             | Cannot use abstract mapping for `headers` wi
+ thread:1:pr-5221 | 5221 | 3785  | 0.262 |                      190 | completed   | SOCKS proxy URIs with percent-encoded userin
+ thread:1:pr-5221 | 5221 | 3583  | 0.205 |                      520 |             | Retry warning should show host as well as ur
+ thread:1:pr-5221 | 5221 | 3734  | 0.176 |                      274 | completed   | Brotli DecodeError with chunked transfer enc
+ thread:1:pr-5223 | 5223 | 5044  | 0.375 |                      110 |             | Empty allowed_methods container retries on a
+ thread:1:pr-5223 | 5223 | 3546  | 0.209 |                      607 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-5223 | 5223 | 3301  | 0.206 |                      961 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5224 | 5224 | 3773  | 0.170 |                      208 | not_planned | 2026-02-12 10:33:38.565 urllib3 v2.0 only su
+ thread:1:pr-5232 | 5232 | 3038  | 0.183 |                     1211 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-5232 | 5232 | 5124  | 0.157 |                       54 |             | Migrate socket-level tests to support HTTP/2
+ thread:1:pr-5232 | 5232 | 5077  | 0.154 |                       99 | completed   | `SSL_KEYWORDS` is missing `assert_hostname` 
+ thread:1:pr-5234 | 5234 | 5167  | 0.191 |                       24 |             | HTTP/2: getresponse() spins forever when the
+ thread:1:pr-5234 | 5234 | 1451  | 0.175 |                     2893 | completed   | Remove/fix all deprecated features in the ss
+ thread:1:pr-5234 | 5234 | 3301  | 0.167 |                      961 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5239 | 5239 | 3723  | 0.209 |                      289 |             | `JsNull` not handled in emscripten response 
+ thread:1:pr-5239 | 5239 | 3294  | 0.175 |                      964 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-5239 | 5239 | 3038  | 0.165 |                     1211 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-5252 | 5252 | 1071  | 0.164 |                     3560 |             | feature request- capture ip address onto res
+ thread:1:pr-5255 | 5255 | 1537  | 0.236 |                     2779 | completed   | OpenSSL.SSL.Error raised with invalid client
+ thread:1:pr-5255 | 5255 | 5107  | 0.183 |                       70 |             | ValueError when reusing an ssl_context with 
+ thread:1:pr-5255 | 5255 | 5099  | 0.179 |                       73 | completed   | Test failures with `pyopenssl==26.3.0`: `Dep
+ thread:1:pr-5256 | 5256 | 3583  | 0.169 |                      526 |             | Retry warning should show host as well as ur
+ thread:1:pr-5258 | 5258 | 3734  | 0.272 |                      280 | completed   | Brotli DecodeError with chunked transfer enc
+ thread:1:pr-5258 | 5258 | 3636  | 0.179 |                      441 | completed   | Partial then full read with `decode_content=
+ thread:1:pr-5258 | 5258 | 3676  | 0.165 |                      369 |             | Cannot use abstract mapping for `headers` wi
+ thread:1:pr-5260 | 5260 | 1641  | 0.270 |                     2646 | completed   | Can't connect to IPv6 Address with Zone ID
+ thread:1:pr-5260 | 5260 | 3472  | 0.159 |                      748 | completed   | Cannot use `proxy_ssl_context` with `CERT_VE
+ thread:1:pr-5261 | 5261 | 3594  | 0.197 |                      531 | completed   | Possible improvements to dependency groups
+ thread:1:pr-5263 | 5263 | 1706  | 0.196 |                     2560 | completed   | Unify timeout values used in tests
+ thread:1:pr-5263 | 5263 | 4980  | 0.163 |                      168 | completed   | Tests fail with PyPy 7.3.22
+ thread:1:pr-5267 | 5267 | 5053  | 0.164 |                      118 | not_planned | Test set-up function fails to account for ed
+ thread:1:pr-5269 | 5269 | 3520  | 0.188 |                      669 |             | [Documentation] Add documentation for `asser
+ thread:1:pr-5269 | 5269 | 4951  | 0.155 |                      175 |             | Localization of The Urllib3 Documentation
+ thread:1:pr-5274 | 5274 | 3291  | 0.256 |                      977 |             | Handle StreamReset and ConnectionTerminated 
+ thread:1:pr-5274 | 5274 | 3301  | 0.244 |                      975 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5274 | 5274 | 3675  | 0.202 |                      377 |             | Add possibility to pass a custom `create_con
+ thread:1:pr-5279 | 5279 | 3072  | 0.205 |                     1204 |             | HttpHeaderDict does not support bytes object
+ thread:1:pr-5279 | 5279 | 3764  | 0.179 |                      255 | completed   | BaseHTTPResponse.readinto should accept any 
+ thread:1:pr-5279 | 5279 | 5044  | 0.151 |                      135 |             | Empty allowed_methods container retries on a
+ thread:1:pr-5287 | 5287 | 2730  | 0.198 |                     1494 |             | HTTPConnectionPool._prepare_proxy is empty
+ thread:1:pr-5287 | 5287 | 3789  | 0.187 |                      208 | completed   | HTTPConnection does not respect HTTPConnecti
+ thread:1:pr-5287 | 5287 | 2936  | 0.180 |                     1296 | completed   | ProxyManager doesn't honor HTTPConnection.de
+ thread:1:pr-5289 | 5289 | 5164  | 0.214 |                       49 |             | Socket not always closed on HTTPError
+ thread:1:pr-5289 | 5289 | 5124  | 0.169 |                       76 |             | Migrate socket-level tests to support HTTP/2
+ thread:1:pr-5289 | 5289 | 5280  | 0.163 |                        7 |             | Intermittent socket dummyserver connection f
+ thread:1:pr-5305 | 5305 | 3375  | 0.207 |                      927 | completed   | All Retry backoff_factor to optionally start
+ thread:1:pr-5305 | 5305 | 3677  | 0.187 |                      405 | completed   | Document good defaults for retry: backoff fa
+ thread:1:pr-5305 | 5305 | 3510  | 0.174 |                      714 | completed   | Doc: Retry's `backoff_max`/`backoff_jitter` 
+ thread:1:pr-5310 | 5310 | 1338  | 0.239 |                     3140 |             | Retry.get_retry_after does't respect time-ou
+ thread:1:pr-5310 | 5310 | 3546  | 0.214 |                      649 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-5310 | 5310 | 5324  | 0.185 |                        1 |             | wait_for_read() and wait_for_socket() raise 
+ thread:1:pr-5313 | 5313 | 3520  | 0.200 |                      692 |             | [Documentation] Add documentation for `asser
+ thread:1:pr-5313 | 5313 | 4980  | 0.159 |                      168 | completed   | Tests fail with PyPy 7.3.22
+ thread:1:pr-5313 | 5313 | 5268  | 0.157 |                       24 | completed   | test_response.py fails with Python >= 3.14.8
+ thread:1:pr-5314 | 5314 | 3301  | 0.183 |                     1005 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5314 | 5314 | 3352  | 0.179 |                      973 | completed   | Excess leading path separators causes Connec
+ thread:1:pr-5314 | 5314 | 3583  | 0.170 |                      564 |             | Retry warning should show host as well as ur
+ thread:1:pr-5315 | 5315 | 3546  | 0.205 |                      671 | completed   | Misleading description for `RETRY_AFTER_STAT
+ thread:1:pr-5316 | 5316 | 2799  | 0.392 |                     1462 | not_planned | Do we flush the decoder when reaching EOF in
+ thread:1:pr-5316 | 5316 | 5337  | 0.270 |                       18 |             | HTTPResponse.shutdown() does not stop a read
+ thread:1:pr-5316 | 5316 | 5373  | 0.265 |                        1 |             | Streaming read() discards the max_length bud
+ thread:1:pr-5327 | 5327 | 5268  | 0.167 |                       30 | completed   | test_response.py fails with Python >= 3.14.8
+ thread:1:pr-5329 | 5329 | 3072  | 0.225 |                     1222 |             | HttpHeaderDict does not support bytes object
+ thread:1:pr-5329 | 5329 | 3038  | 0.189 |                     1252 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-5329 | 5329 | 3548  | 0.171 |                      648 | completed   |  Please add support for the `QUERY` HTTP met
+ thread:1:pr-5330 | 5330 | 1338  | 0.222 |                     3141 |             | Retry.get_retry_after does't respect time-ou
+ thread:1:pr-5330 | 5330 | 5181  | 0.198 |                       57 |             | PoolManager redirect loop loses file-like bo
+ thread:1:pr-5330 | 5330 | 2936  | 0.188 |                     1317 | completed   | ProxyManager doesn't honor HTTPConnection.de
+ thread:1:pr-5331 | 5331 | 5280  | 0.154 |                       26 |             | Intermittent socket dummyserver connection f
+ thread:1:pr-5344 | 5344 | 3734  | 0.200 |                      341 | completed   | Brotli DecodeError with chunked transfer enc
+ thread:1:pr-5344 | 5344 | 3294  | 0.175 |                     1029 |             | Move response body handling into HTTP2Respon
+ thread:1:pr-5344 | 5344 | 5167  | 0.170 |                       90 |             | HTTP/2: getresponse() spins forever when the
+ thread:1:pr-5360 | 5360 | 3594  | 0.194 |                      575 | completed   | Possible improvements to dependency groups
+ thread:1:pr-5360 | 5360 | 4971  | 0.193 |                      201 | completed   | Upgrade mypy to 1.20.2 or later
+ thread:1:pr-5360 | 5360 | 3719  | 0.161 |                      356 | completed   | Upgrade test/port_helpers.py
+ thread:1:pr-5372 | 5372 | 3196  | 0.232 |                     1090 | completed   | Migrate HTTPDummyServerTestCase to Hypercorn
+ thread:1:pr-5372 | 5372 | 3038  | 0.181 |                     1273 | completed   | Add an HTTP/2-capable handler to the test su
+ thread:1:pr-5372 | 5372 | 3301  | 0.167 |                     1024 |             | Allow HTTP/2 connection and socket to be re-
+ thread:1:pr-5376 | 5376 | 5337  | 0.152 |                       19 |             | HTTPResponse.shutdown() does not stop a read
+(193 rows)
+
+
+== Threads with no candidate above the floor ==
+   Unexplained by this method, NOT shown to be motivation-free.
+    thread_key    
+------------------
+ thread:1:pr-2798
+ thread:1:pr-3720
+ thread:1:pr-3727
+ thread:1:pr-3730
+ thread:1:pr-3733
+ thread:1:pr-3740
+ thread:1:pr-3757
+ thread:1:pr-3760
+ thread:1:pr-4952
+ thread:1:pr-4957
+ thread:1:pr-4958
+ thread:1:pr-4964
+ thread:1:pr-4968
+ thread:1:pr-4976
+ thread:1:pr-4985
+ thread:1:pr-4986
+ thread:1:pr-4987
+ thread:1:pr-5075
+ thread:1:pr-5086
+ thread:1:pr-5094
+ thread:1:pr-5116
+ thread:1:pr-5142
+ thread:1:pr-5171
+ thread:1:pr-5178
+ thread:1:pr-5187
+ thread:1:pr-5194
+ thread:1:pr-5213
+ thread:1:pr-5225
+ thread:1:pr-5247
+ thread:1:pr-5253
+ thread:1:pr-5257
+ thread:1:pr-5262
+ thread:1:pr-5264
+ thread:1:pr-5266
+ thread:1:pr-5277
+ thread:1:pr-5288
+ thread:1:pr-5292
+ thread:1:pr-5293
+ thread:1:pr-5304
+ thread:1:pr-5307
+ thread:1:pr-5353
+ thread:1:pr-949
+(42 rows)
+

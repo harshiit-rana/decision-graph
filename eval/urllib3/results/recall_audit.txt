@@ -1,0 +1,91 @@
+CREATE VIEW
+CREATE VIEW
+
+== Corpus ==
+ threads | decision_threads | non_decision_threads | pull_requests | issues | commits 
+---------+------------------+----------------------+---------------+--------+---------
+     376 |               28 |                  348 |           458 |    121 |    1419
+(1 row)
+
+
+== Buckets (non-Decision threads) ==
+          bucket           | threads 
+---------------------------+---------
+ A  no issue in thread     |     265
+ B1 closes, declined       |       3
+ B2 closes, nothing merged |      33
+ D  singleton issue        |      47
+(4 rows)
+
+
+== F must be empty ==
+   (the header calls a nonzero F a rubric bug, not a curiosity -- a thread with an
+    issue, a linked implementation, an in-thread closes edge and merged work has
+    passed every mechanical part of the rubric, so the absence of a Decision is
+    unexplained. That was prose until #88; a re-measure that produced one would
+    have printed it in a table and stayed quiet. A NULL bucket is checked with it:
+    it would mean the CASE stopped covering every thread.)
+psql:eval/recall_audit.sql:134: NOTICE:  F is empty; every non-Decision thread has a named reason
+DO
+
+== E: closes edges crossing a thread boundary ==
+   (vacuous by construction -- _link_body_refs unions the two threads at the moment
+    it creates the edge, so a nonzero result here means that invariant broke.)
+ cross_thread_closes 
+---------------------
+                   0
+(1 row)
+
+
+== B detail: threads the landing gate refused, and which kind each is ==
+   (declined = closed not_planned, so no merged PR exists to find and the gate was
+    right. The rest are the candidate recall gaps: the issue says the work was done,
+    so it landed by a route the graph did not connect. #88 replaced the original
+    hypothesis, that their merged PR sat in the unfetched third of the window.)
+    thread_key    |       issues        | state_reason | prs | commits 
+------------------+---------------------+--------------+-----+---------
+ thread:1:pr-3233 | 1338                |              |   6 |      30
+ thread:1:pr-3476 | 3294,3300,3301,3303 |              |   7 |      15
+ thread:1:pr-3781 | 3675                |              |   1 |       8
+ thread:1:pr-3783 | 624                 |              |   5 |      20
+ thread:1:pr-3787 | 3520                |              |   2 |       4
+ thread:1:pr-3792 | 3047,3072,3676      |              |  21 |      46
+ thread:1:pr-3795 | 3291                |              |   3 |       8
+ thread:1:pr-4946 | 1362                | completed    |  18 |      35
+ thread:1:pr-4962 | 4961                | completed    |   2 |       4
+ thread:1:pr-4966 | 4965                |              |   2 |       3
+ thread:1:pr-4998 | 2799                | not_planned  |   2 |       4
+ thread:1:pr-4999 | 1999                |              |  12 |      28
+ thread:1:pr-5001 | 3299                |              |   2 |       4
+ thread:1:pr-5016 | 3689                |              |   1 |       1
+ thread:1:pr-5046 | 5044                |              |  10 |      20
+ thread:1:pr-5084 | 5053                | not_planned  |   1 |       1
+ thread:1:pr-5109 | 5107                |              |   3 |       3
+ thread:1:pr-5168 | 5167                |              |   1 |       1
+ thread:1:pr-5186 | 5181                |              |   7 |      10
+ thread:1:pr-5210 | 3583                |              |   1 |       4
+ thread:1:pr-5249 | 5248                |              |   2 |       2
+ thread:1:pr-5273 | 5272                |              |   1 |       2
+ thread:1:pr-5286 | 1981                |              |   1 |       6
+ thread:1:pr-5295 | 5294                | not_planned  |   4 |       7
+ thread:1:pr-5318 | 5317                |              |   2 |       4
+ thread:1:pr-5325 | 5324                |              |   1 |       4
+ thread:1:pr-5340 | 5337                |              |   1 |       2
+ thread:1:pr-5349 | 2730                |              |   1 |       1
+ thread:1:pr-5351 | 5342                |              |   1 |       4
+ thread:1:pr-5364 | 3723                |              |   1 |       1
+ thread:1:pr-5365 | 5362                |              |   1 |       3
+ thread:1:pr-5367 | 5366                |              |   3 |       3
+ thread:1:pr-5374 | 5280                |              |   1 |       3
+ thread:1:pr-5375 | 5373                |              |   2 |       9
+ thread:1:pr-5389 | 5387                |              |   1 |       2
+ thread:1:pr-5391 | 5380                |              |   1 |       2
+(36 rows)
+
+
+== A detail: how much of bucket A records any "why" at all ==
+ prs_in_a | commits_in_a | prs_with_closing_keyword | prs_with_any_ref 
+----------+--------------+--------------------------+------------------
+      267 |          744 |                       18 |              121
+(1 row)
+
