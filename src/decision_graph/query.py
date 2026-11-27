@@ -216,7 +216,18 @@ def main(argv: list[str] | None = None) -> int:
         "--path",
         help="start from a file or directory instead (#150): the Decisions behind the commits "
         "that touched it, newest first, and how many touched it with none. Exact path, or "
-        "everything under a directory; never a pattern",
+        "everything under a directory; never a pattern. FILE:LINE asks about one line (#179): "
+        "git blame in your checkout names the commit, and that commit is answered",
+    )
+    parser.add_argument(
+        "--line", type=int, default=None,
+        help="with --path FILE: the line to ask about (then FILE is taken literally, even if it "
+        "ends in :N)",
+    )
+    parser.add_argument(
+        "--checkout", default=None,
+        help="with a line: the git checkout to run blame in (default: the current directory). "
+        "TraceMind's own clone keeps no file contents, so blame needs yours; it reads HEAD only",
     )
     parser.add_argument(
         "--mode", choices=[*(m.value for m in Mode), ATTEMPTS, LOOKUP], default=Mode.WHY.value,
@@ -496,11 +507,21 @@ def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_
 
 
 def _main_path(args, as_json: bool, fail, dsn: str) -> int:
-    from . import path_query
+    from . import line_query, path_query
 
     bad = path_argument_error(args)
     if bad:
         return fail(bad)
+    try:
+        spec = line_query.parse_spec(args.path, args.line)
+    except line_query.LineError as exc:
+        return fail(str(exc))
+    if spec is None and args.checkout is not None:
+        return fail("--checkout is for a line (--path FILE:LINE); a file's history needs no checkout")
+    if spec is not None:
+        if args.all:
+            return fail("--all lists the commits without a Decision; a line has one commit")
+        return _main_line(args, spec, as_json, fail, dsn)
     conn = db.connect(dsn)
     try:
         repo_node_id = None
@@ -521,6 +542,50 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
             return fail(str(exc))
         path_query.render_text(conn, r, list_all=args.all, verbose=args.verbose)
         return path_query.exit_code(r)
+    finally:
+        conn.close()
+
+
+def line_document(conn, text: str, *, path: str, line: int, checkout, repo_node_id, depth: int,
+                  max_paths, quotes: str, command: str = "query") -> tuple[dict, int]:
+    """The JSON for `--path FILE:LINE` (#179), and its exit code. Raises line_query.LineError."""
+    from . import line_query
+
+    r = line_query.query(conn, text, path=path, line=line, checkout=checkout,
+                         repo_node_id=repo_node_id, max_depth=depth, max_paths=max_paths)
+    doc = line_query.document(conn, r, quotes=quotes, request={
+        "command": command, "path": path, "line": line, "mode": "why", "max_depth": depth,
+        "max_paths": max_paths, "quotes": quotes,
+    })
+    return doc, line_query.exit_code(r)
+
+
+def _main_line(args, spec, as_json: bool, fail, dsn: str) -> int:
+    from . import line_query
+
+    path, line = spec
+    checkout = args.checkout or os.getcwd()
+    conn = db.connect(dsn)
+    try:
+        repo_node_id = None
+        if args.repo:
+            repo_node_id = retrieval.resolve_repo(conn, args.repo)
+            if repo_node_id is None:
+                return fail(f"repo {args.repo!r} has not been ingested")
+        try:
+            if as_json:
+                doc, code = line_document(conn, args.path, path=path, line=line, checkout=checkout,
+                                          repo_node_id=repo_node_id, depth=args.depth,
+                                          max_paths=args.max_paths, quotes=args.quotes)
+                print(contract.dumps(doc))
+                return code
+            r = line_query.query(conn, args.path, path=path, line=line, checkout=checkout,
+                                 repo_node_id=repo_node_id, max_depth=args.depth,
+                                 max_paths=args.max_paths)
+        except line_query.LineError as exc:
+            return fail(str(exc))
+        line_query.render_text(conn, r, verbose=args.verbose)
+        return line_query.exit_code(r)
     finally:
         conn.close()
 

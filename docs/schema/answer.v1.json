@@ -23,6 +23,9 @@
       "$ref": "#/$defs/path_document"
     },
     {
+      "$ref": "#/$defs/line_document"
+    },
+    {
       "$ref": "#/$defs/error_document"
     }
   ],
@@ -154,9 +157,10 @@
             "sha",
             "prefix",
             "fuzzy",
-            "path"
+            "path",
+            "line"
           ],
-          "description": "How retrieval found it. A fuzzy match is a weaker claim about what was asked than an identifier match. `path` (#150): not retrieved by text; a commit that touched the path given to --path."
+          "description": "How retrieval found it. A fuzzy match is a weaker claim about what was asked than an identifier match. `path` (#150): not retrieved by text; a commit that touched the path given to --path. `line` (#179): the commit git blame named for the line given."
         },
         "author_association": {
           "type": [
@@ -2138,6 +2142,196 @@
         },
         "commit": {
           "$ref": "#/$defs/node"
+        }
+      }
+    },
+    "line_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "`dg query --path FILE:LINE --format json` (issue #179): git blame in the caller's checkout names the commit that last changed the line, and `result` is that commit's own Why result, what `dg query <sha> --format json` returns.",
+      "required": [
+        "schema_version",
+        "kind",
+        "query",
+        "repository_text_fields",
+        "line",
+        "found",
+        "result",
+        "refusal",
+        "quotes",
+        "provenance",
+        "coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "line"
+        },
+        "query": {
+          "type": "string"
+        },
+        "repository_text_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "line",
+            "commit_sha",
+            "original_file",
+            "original_line",
+            "checkout_head",
+            "ignore_revs_file",
+            "label"
+          ],
+          "properties": {
+            "file": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "external_id",
+                "ref",
+                "title"
+              ],
+              "properties": {
+                "type": {
+                  "const": "file"
+                },
+                "external_id": {
+                  "type": "null"
+                },
+                "ref": {
+                  "const": "file"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The path: repository text."
+                }
+              }
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "commit_sha": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What blame named; null when the line wasn't found."
+            },
+            "original_file": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "external_id",
+                    "ref",
+                    "title"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    },
+                    "external_id": {
+                      "type": "null"
+                    },
+                    "ref": {
+                      "const": "file"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The path: repository text."
+                    }
+                  }
+                }
+              ],
+              "description": "The path in that commit (blame -M follows moved lines)."
+            },
+            "original_line": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "checkout_head": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The checkout commit blamed."
+            },
+            "ignore_revs_file": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "string",
+              "description": "Fixed system text: how the commit was found."
+            }
+          }
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/result"
+            }
+          ],
+          "description": "Null when blame's commit isn't in the graph or the line wasn't found."
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "message"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "commit_not_in_graph",
+                    "line_not_found"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Fixed system text."
+                }
+              }
+            }
+          ]
+        },
+        "quotes": {
+          "$ref": "#/$defs/quotes"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
         }
       }
     }

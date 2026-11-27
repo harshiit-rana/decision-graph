@@ -1492,7 +1492,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Any other dg-query flag (--mode, --depth, --as-of, --limit) is passed through.",
     )
     q.add_argument("text", nargs="?", help="a title, #number, or commit sha")
-    q.add_argument("--path", help="a file or directory instead: why does it look this way? (#150)")
+    q.add_argument("--path", help="a file or directory instead: why does it look this way? (#150); "
+                   "FILE:LINE for one line, blamed in your checkout (#179)")
     q.set_defaults(fn=cmd_query, passthrough=True, forward_all=True)
 
     c = sub.add_parser(

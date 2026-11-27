@@ -128,6 +128,7 @@ need to type one to use the tool.
 | `dg ask "..."` | the same, asked in plain English — needs an Nvidia NIM key |
 | `dg query ... --format mermaid` | the same answer as a diagram (`dot` also available) |
 | `dg query --path src/flask/app.py` | why does this file (or directory) look the way it does? the Decisions behind the commits that touched it, newest first, and how many touched it with none |
+| `dg query --path src/flask/app.py:120` | why is this line like this? git blame in your checkout names the commit, and that commit is answered |
 | `dg query "..." --mode attempts` | has this been tried before? earlier issues and PRs that ended without landing, how each ended, and where the thread later landed |
 | `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack` |
 | `dg context "#N"` | one JSON document for a coding agent: why, impact, prior attempts, Decision facts, and what the graph does **not** record (`gaps`) |
@@ -350,6 +351,32 @@ that end at it. The path is repository text, so in the JSON it sits only in `tit
 `--quotes maintainers` it is removed like any text whose author isn't known to be a maintainer.
 `dg context --path P` returns the same document with the context pack's budget applied, and the
 menu's `f` entry asks for a path.
+
+### Why is this line like this? (`--path FILE:LINE`)
+
+```
+dg query --path src/flask/app.py:120                      # blame in the current directory's checkout
+dg query --path src/flask/app.py:120 --checkout ~/src/flask
+```
+
+`git blame --porcelain -w -M` names the commit that last changed the line, and that commit gets
+the answer `dg query <sha>` gives it (#179). Blame needs file contents, and TraceMind's own clone
+keeps none (#148), so it runs in **your** checkout, read-only, against its committed `HEAD`:
+uncommitted edits are nobody's recorded history, and blaming HEAD means no clean or textconv
+filter ever runs. Whitespace-only changes and moved lines are attributed to where the text came
+from, and a `.git-blame-ignore-revs` file at the checkout's root is honoured; the answer says so,
+and names the HEAD it blamed. The path is relative to the repository root and must stay inside the
+checkout (no absolute path, no `..` out of it), and it is a literal path, never a pattern.
+
+A squash-merged line works the way `dg query <sha>` already does: the squash commit isn't in the
+pull request's commit list, so it reaches the PR through the `(#N)` its message names. What it
+refuses, with the commit named: a commit the graph doesn't hold (`commit_not_in_graph`, exit 1:
+older than the window, a branch never ingested, or a checkout of another repository), and a line or
+file that HEAD doesn't have (`line_not_found`, exit 1). A commit in the graph that reaches no
+Decision gets the ordinary Why refusal. `--format json` is a `kind: "line"` document whose
+`result` is the commit's own result. Not built: `--as-of`, impact from a line, an MCP tool, and the
+`merge_commit_sha` mapping (PRs come from the issues endpoint, which doesn't carry it). To ask about
+a file whose name ends in `:N`, pass the line separately: `--path 'odd:7' --line 3`.
 
 ### Everything at once, for an agent (`dg context`)
 
