@@ -1177,6 +1177,15 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
     return snapshot.main([args.action] + ([args.file] if args.file else []))
 
 
+def cmd_export(args: argparse.Namespace, extra: list[str]) -> int:
+    from . import adr_export
+
+    rest = list(getattr(args, "rest", None) or [])
+    if rest and rest[0] == args.format:
+        rest = rest[1:]
+    return adr_export.main(rest)
+
+
 def cmd_context(args: argparse.Namespace, extra: list[str]) -> int:
     from . import context
 
@@ -1458,6 +1467,16 @@ def build_parser() -> argparse.ArgumentParser:
     sn.add_argument("action", choices=["export", "import", "inspect"])
     sn.add_argument("file", nargs="?")
     sn.set_defaults(fn=cmd_snapshot)
+
+    ex = sub.add_parser(
+        "export",
+        help="write a Decision out of the graph in another format (adr: a MADR file)",
+        epilog="dg export adr REF [--repo owner/name] [--output FILE]. REF is the motivating "
+               "issue or the implementing pull request, e.g. '#5895' or 'pr #5898'.",
+    )
+    ex.add_argument("format", choices=["adr"])
+    ex.add_argument("ref", nargs="?")
+    ex.set_defaults(fn=cmd_export, passthrough=True, forward_all=True)
 
     ro = sub.add_parser(
         "roles",

@@ -134,6 +134,7 @@ need to type one to use the tool.
 | `dg context "#N"` | one JSON document for a coding agent: why, impact, prior attempts, Decision facts, and what the graph does **not** record (`gaps`) |
 | `dg query ... --format json` | the same answer as data, for programs and coding agents: a versioned contract ([schema](docs/schema/answer.v1.json)) |
 | `dg report` | render every decision and its evidence to a browsable HTML page |
+| `dg export adr "#5895"` | write one decision as a MADR 4.0.0 file, "not evidenced" where the record is silent |
 | `dg snapshot export` | save the whole graph to one file; `import` restores it into an empty database |
 
 ```powershell
@@ -426,6 +427,54 @@ and `no_prior_attempt_found`. A refused pack, abridged:
 anything is cut. Full answered and refused examples are the goldens
 `tests/golden/contract/context_*.json`. The answered example is about 4.5 KB. Pack sizes
 on the real flask graph are not yet measured (#173).
+
+### A Decision as an ADR (`dg export adr`)
+
+`dg export adr REF` writes one Decision as [MADR 4.0.0](https://adr.github.io/madr/), for teams
+that keep ADRs in the repository. REF is the issue that motivated it or the pull request that
+implemented it (`"#5895"`, `"pr #5898"`); a Decision's own key names a cluster, not the work.
+Standard output, or `--output FILE`. No Decision for REF exits 1 and says why that's a result;
+a REF naming more than one lists them and exits 2.
+
+Each section comes from the graph and links to its record: Context is the motivating issue
+(linked, with an excerpt); Decision Outcome is the implementing work, its merge date, its
+reviewers and the release that shipped it. MADR also asks for things the repository never
+records, and those say **"not evidenced in the repository"** instead of being blank or filled in:
+the other options weighed, why this one won, the consequences, and who decided (opening,
+reviewing or merging a pull request is recorded; deciding is not). The status is `accepted`,
+the only one the graph can support, since it asserts a Decision only where work landed.
+
+```markdown
+---
+# Exported by TraceMind (dg export adr) from pallets/flask on 2026-11-27, as MADR 4.0.0.
+# One-way: editing this file changes nothing in the graph. ...
+status: accepted
+date: 2026-01-25
+---
+
+# redirect defaults to 303
+
+## Context and Problem Statement
+
+[issue #5895](https://github.com/pallets/flask/issues/5895), "change default redirect code to 303",
+opened by davidism on 2026-01-23, motivated this change.
+...
+## Decision Outcome
+
+Chosen option: "redirect defaults to 303", because: not evidenced in the repository. ...
+
+* [pull request #5898](https://github.com/pallets/flask/pull/5898): "redirect defaults to 303",
+  merged 2026-01-25, opened by davidism.
+* Reviews: none recorded on the implementing work.
+
+### Consequences
+
+Not evidenced in the repository.
+```
+
+The export is one-way. Repository text is escaped for Markdown and HTML and kept to one line;
+the YAML front matter holds only system values. Links are kept only for plain `https` URLs.
+On flask (the scratch ingest), all 15 Decisions export; 3 name reviewers and 3 a release.
 
 ### Connecting a coding agent (`dg-mcp`)
 
