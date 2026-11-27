@@ -1,0 +1,117 @@
+Why does this path look the way it does?   'src'
+
+  directory  src/  4 files under it in the history
+
+  Coverage
+    1 of 4 commits that touched this directory in the window belong to a Decision.
+    Not counted: 1 that reach one only through another thread, 1 only by inferred edges.
+    Changed files unknown for 1 of the 5 commits in the graph (1 not in the clone, 0 not read yet), so the count above can be low.
+    Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.
+
+  Decisions behind the commits that touched it, newest first
+
+  [1] decision  make the app configurable
+      answered from    commit aaaaaaa  2026-03-01  configurable app
+
+  What the graph says
+    (a summary built only from the links below — every sentence is traceable to an edge)
+    commit aaaaaaa "configurable app" links to pull request #101 "fix: make the app configurable", which implemented decision "make the app configurable"
+        that decision is reconstructed, implemented by PR #101, merged 2026-01-02
+
+  Motivation & Context  (from commit aaaaaaa)
+    configurable app
+
+  evidence: explicit  (strong) — stated in the repository itself — a closing keyword, a review, a commit list
+
+  Evidence trail  (1 path)
+    Each path is an independent chain of links. More paths = more kinds of evidence;
+    a corroborated answer has at least 3 independent kinds all pointing the same way.
+  [1] == explicit  2 hops
+      commit aaaaaaa — configurable app
+       └─ is implemented by  [explicit]
+      pull request #101 — fix: make the app configurable
+       └─ implemented  [explicit]
+      decision — make the app configurable
+          reconstructed, implemented by PR #101, merged 2026-01-02
+
+  Check it on GitHub
+    commit aaaaaaa           https://example.invalid/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    pull request #101        https://example.invalid/pull_request/101
+
+  Reached only through another thread (that thread's reason, not counted)
+
+  [2] decision  split the helpers module
+      answered from    commit bbbbbbb  2026-04-01  touch app on the way
+
+  ! Reached through a mention, in another thread — not this artifact's own reason
+    pull request #301 references issue #200, which belongs to a different thread.
+    The decision below is that thread's. The graph records no decision in this
+    artifact's own thread.
+
+  What the graph says
+    (a summary built only from the links below — every sentence is traceable to an edge)
+    commit bbbbbbb "touch app on the way" links to issue #200 "split the helpers module", which motivated decision "split the helpers module"
+        that decision is reconstructed, implemented by PR #201, merged 2026-01-02
+
+  Motivation & Context  (from commit bbbbbbb)
+    touch app on the way
+
+  evidence: explicit  (strong) — stated in the repository itself — a closing keyword, a review, a commit list
+
+  Evidence trail  (1 path)
+    Each path is an independent chain of links. More paths = more kinds of evidence;
+    a corroborated answer has at least 3 independent kinds all pointing the same way.
+  [1] == explicit  3 hops  (crosses into another thread)
+      commit bbbbbbb — touch app on the way
+       └─ is implemented by  [explicit]
+      pull request #301 — fix: an unrelated change
+       └─ references  [explicit]
+      issue #200 — split the helpers module
+       └─ motivated  [explicit]
+      decision — split the helpers module
+          reconstructed, implemented by PR #201, merged 2026-01-02
+
+  Check it on GitHub
+    commit bbbbbbb           https://example.invalid/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    pull request #301        https://example.invalid/pull_request/301
+    issue #200               https://example.invalid/issue/200
+    pull request #201        https://example.invalid/pull_request/201
+
+  Reached only by inferred edges (a lead, not a record; not counted)
+
+  [3] decision  a guessed reason
+      answered from    commit ccccccc  2026-05-01  a guess
+
+  ! INFERRED — no explicit path existed; this is not a record
+  ! Reached through a mention, in another thread — not this artifact's own reason
+    commit ccccccc references pull request #501, which belongs to a different thread.
+    The decision below is that thread's. The graph records no decision in this
+    artifact's own thread.
+
+  What the graph says
+    (a summary built only from the links below — every sentence is traceable to an edge)
+    commit ccccccc "a guess" links to pull request #501 "fix: a guessed reason", which implemented decision "a guessed reason"
+        that decision is reconstructed, implemented by PR #501, merged 2026-01-02
+
+  Motivation & Context  (from commit ccccccc)
+    a guess
+
+  evidence: inferred  (weak — treat as a lead, not a record) — the system's own guess; no explicit path existed, so this is not a record
+
+  Evidence trail  (1 path)
+    Each path is an independent chain of links. More paths = more kinds of evidence;
+    a corroborated answer has at least 3 independent kinds all pointing the same way.
+  [1] ~~ inferred  2 hops  (crosses into another thread)
+      commit ccccccc — a guess
+       └─ references  [inferred]
+      pull request #501 — fix: a guessed reason
+       └─ implemented  [explicit]
+      decision — a guessed reason
+          reconstructed, implemented by PR #501, merged 2026-01-02
+
+  Check it on GitHub
+    commit ccccccc           https://example.invalid/commit/cccccccccccccccccccccccccccccccccccccccc
+    pull request #501        https://example.invalid/pull_request/501
+
+  1 commit touched it with no Decision: no rationale recorded
+    `--all` lists them.

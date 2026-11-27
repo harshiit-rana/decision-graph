@@ -7,10 +7,10 @@ would go stale the moment the graph changed, and because it would put text stran
 file the agent trusts as instructions. Nothing is written unless `--write PATH` is given, and then
 only to a path that does not exist yet or that holds a block this command wrote.
 
-They also don't promise what the tools can't do. The tools take an artifact (an issue or pull
-request number, a commit sha, words from a title), not a file path: file-level ingestion (#148) does
-not exist yet. So the snippet tells the agent to start from the pull request or issue a commit or
-blame line points at.
+They also don't promise what the tools can't do. The MCP tools take an artifact (an issue or pull
+request number, a commit sha, words from a title), not a file path: files are ingested (#148) and
+`dg query --path` reads them (#150), but no MCP tool takes a path yet. So the snippet tells the
+agent to start from the pull request or issue a commit or blame line points at.
 """
 
 from __future__ import annotations

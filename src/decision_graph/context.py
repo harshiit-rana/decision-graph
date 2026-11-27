@@ -120,6 +120,26 @@ def apply_budget(doc: dict[str, Any], *, max_paths: int | None,
     return doc
 
 
+def apply_path_budget(doc: dict[str, Any], *, max_paths: int | None,
+                      max_quote_chars: int | None) -> dict[str, Any]:
+    """The budget for a `--path` pack. Paths were already capped per Decision by the walk, and
+    each result counts its own cut in `truncated`; quoted text is cut here and counted."""
+    paths_omitted = sum((g["result"]["truncated"] or {}).get("paths_omitted", 0)
+                        for g in doc["decisions"])
+    chars_cut = 0
+    for g in doc["decisions"]:
+        ctx = g["result"].get("context")
+        if ctx:
+            ctx["excerpt"], n = _cut(ctx["excerpt"], max_quote_chars)
+            chars_cut += n
+    doc["budget"] = {"max_paths": max_paths, "max_quote_chars": max_quote_chars}
+    doc["truncated"] = (
+        {"paths_omitted": paths_omitted, "quote_chars_cut": chars_cut}
+        if paths_omitted or chars_cut else None
+    )
+    return doc
+
+
 def assemble(query: str, why: dict, impact: dict, attempt_docs: list[dict], *,
              max_paths: int | None = None, max_quote_chars: int | None = None) -> dict:
     """The pack from already-built parts. No database, so the shape is testable alone."""
@@ -179,7 +199,10 @@ def main(argv: list[str] | None = None) -> int:
         description="Everything the graph evidences about one artifact, and what it doesn't "
         "record, as one JSON document (schema docs/schema/answer.v1.json, kind \"context\").",
     )
-    parser.add_argument("query", help="#number, commit sha, or title")
+    parser.add_argument("query", nargs="?", help="#number, commit sha, or title")
+    parser.add_argument("--path", help="a file or directory instead (#150): the same document "
+                        "`dg query --path P --format json` prints, kind \"path\", with the budget "
+                        "applied")
     parser.add_argument("--repo", help="owner/name, when more than one repo is ingested")
     parser.add_argument("--depth", type=int, default=reasoning.DEFAULT_MAX_DEPTH)
     parser.add_argument("--max-paths", type=int, default=None,
@@ -207,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
                         ("--max-quote-chars", args.max_quote_chars)):
         if value is not None and value < 1:
             return fail(f"{name} {value} must be 1 or more")
+    if (args.query is None) == (args.path is None):
+        return fail("give one start: a #number, sha or title, or --path FILE_OR_DIRECTORY")
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
         return fail("DATABASE_URL is not set")
@@ -220,6 +245,19 @@ def main(argv: list[str] | None = None) -> int:
             repo_node_id = retrieval.resolve_repo(conn, args.repo)
             if repo_node_id is None:
                 return fail(f"repo {args.repo!r} has not been ingested")
+        if args.path is not None:
+            from . import path_query, query
+
+            try:
+                doc, code = query.path_document(
+                    conn, args.path, repo_node_id=repo_node_id, depth=args.depth,
+                    max_paths=args.max_paths, list_all=True, quotes=args.quotes,
+                    command="context")
+            except path_query.PathError as exc:
+                return fail(str(exc))
+            print(contract.dumps(apply_path_budget(doc, max_paths=args.max_paths,
+                                                   max_quote_chars=args.max_quote_chars)))
+            return code
         doc = build(conn, args.query, repo_node_id=repo_node_id, max_depth=args.depth,
                     max_paths=args.max_paths, max_quote_chars=args.max_quote_chars,
                     quotes=args.quotes)

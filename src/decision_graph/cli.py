@@ -1171,7 +1171,7 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
 def cmd_context(args: argparse.Namespace, extra: list[str]) -> int:
     from . import context
 
-    return context.main([args.text] + list(extra))
+    return context.main(_forwarded(args, extra))
 
 
 def cmd_agent_instructions(args: argparse.Namespace, extra: list[str]) -> int:
@@ -1189,7 +1189,16 @@ def cmd_mcp(args: argparse.Namespace, extra: list[str]) -> int:
 def cmd_query(args: argparse.Namespace, extra: list[str]) -> int:
     from . import query
 
-    return query.main([args.text] + list(extra))
+    return query.main(_forwarded(args, extra))
+
+
+def _forwarded(args: argparse.Namespace, extra: list[str]) -> list[str]:
+    """`main` sets `rest`; the menu builds its own Namespace with `text` and passes flags."""
+    rest = getattr(args, "rest", None)
+    if rest is not None:
+        return rest
+    text = getattr(args, "text", None)
+    return ([] if text is None else [text]) + list(extra)
 
 
 # Why a report cannot name its repository, in four cases that need four different
@@ -1473,16 +1482,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="ask why something happened, or what a change affects",
         epilog="Any other dg-query flag (--mode, --depth, --as-of, --limit) is passed through.",
     )
-    q.add_argument("text", help="a title, #number, or commit sha")
-    q.set_defaults(fn=cmd_query, passthrough=True)
+    q.add_argument("text", nargs="?", help="a title, #number, or commit sha")
+    q.add_argument("--path", help="a file or directory instead: why does it look this way? (#150)")
+    q.set_defaults(fn=cmd_query, passthrough=True, forward_all=True)
 
     c = sub.add_parser(
         "context",
         help="everything the graph evidences about one artifact, and its gaps, as JSON for agents",
         epilog="Any other flag (--depth, --max-paths, --max-quote-chars, --repo) is passed through.",
     )
-    c.add_argument("text", help="a #number, commit sha, or title")
-    c.set_defaults(fn=cmd_context, passthrough=True)
+    c.add_argument("text", nargs="?", help="a #number, commit sha, or title")
+    c.add_argument("--path", help="a file or directory instead (#150)")
+    c.set_defaults(fn=cmd_context, passthrough=True, forward_all=True)
 
     ai = sub.add_parser(
         "agent-instructions",
@@ -1517,7 +1528,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     load_env_into_os()
     parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
     args, extra = parser.parse_known_args(argv)
+    if getattr(args, "forward_all", False):
+        # Everything after the command word, in its original order. This parser can't split
+        # it: with an optional positional, it takes the value of any forwarded flag for the
+        # positional (`dg query --path p --format json` made `json` the query), and that
+        # happened before #150 too whenever a flag came first (`dg query --format json foo`).
+        # The command's own parser understands all of it.
+        args.rest = argv[argv.index(args.command) + 1:]
 
     if not getattr(args, "command", None):
         # A bare `dg` on a real terminal opens the interactive menu -- the front door for

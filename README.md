@@ -18,8 +18,9 @@ server `dg-mcp` (#139) and `dg agent-instructions` (#185).
 `inference.propose()` always returns no proposals (`src/decision_graph/inference.py`). Nothing
 in this repository has ever produced an inferred edge from real data. The gate that would
 admit one is tested, and so is the traversal fallback, but only on a seeded fixture. Which files
-each commit changed is now ingested (#148), but no query reads it yet: you cannot ask about a
-path (#150), and renames are not followed (#149). Only one repository has been evaluated.
+each commit changed is now ingested (#148), and `dg query --path` asks about a file (#150), but
+only from the command line (no MCP tool takes a path yet), only `--mode why`, and renames are not
+followed (#149). Only one repository has been evaluated.
 The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 - **Code repo:** this repository.
@@ -125,6 +126,7 @@ need to type one to use the tool.
 | `dg query "..." --mode why` | ask why something happened, or what a change affects |
 | `dg ask "..."` | the same, asked in plain English — needs an Nvidia NIM key |
 | `dg query ... --format mermaid` | the same answer as a diagram (`dot` also available) |
+| `dg query --path src/flask/app.py` | why does this file (or directory) look the way it does? the Decisions behind the commits that touched it, newest first, and how many touched it with none |
 | `dg query "..." --mode attempts` | has this been tried before? earlier issues and PRs that ended without landing, how each ended, and where the thread later landed |
 | `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack` |
 | `dg context "#N"` | one JSON document for a coding agent: why, impact, prior attempts, Decision facts, and what the graph does **not** record (`gaps`) |
@@ -293,6 +295,48 @@ identifiers, so a differently-worded attempt is missed. That's why an empty list
 "not evidence that nobody tried". `--format json` returns the same list as a
 `kind: "attempts"` document under the [v1 schema](docs/schema/answer.v1.json).
 
+### Why does this file look like this? (`--path`)
+
+```
+dg query --path src/flask/helpers.py
+dg query --path src/flask/ --all          # a directory: everything under it
+```
+
+A path is a start like any other, and nothing more. It resolves to the files the clone recorded
+(#148), then to the commits whose `modifies` edges touch them, and each commit gets the same Why
+answer `dg query <sha>` would give it; there is no new reasoning. The answers are grouped by the
+Decision they reach, newest first, each answered from the newest commit that touched the path for
+it, with the other commits listed under it. Commits that reach no Decision are counted, and
+`--all` lists them.
+
+The coverage line says how much of that is recorded, e.g. on flask (the 2026-11-18 scratch ingest,
+not the adjudicated graph): **6 of 22** commits that touched `src/flask/helpers.py` belong to a
+Decision, and 1 more reaches one only through another thread. `src/flask/app.py` is 9 of 64 (3
+through another thread), `src/` 21 of 174. Each took 0.6 to 1.8 s end to end. Only a commit whose
+own answer stays in its thread counts; one that reaches a Decision only through another thread
+(#129), or only by inferred edges, is shown separately and not counted. The line also says for how
+many commits in the graph the changed files are unknown (not in the clone, or not read yet),
+because those can be missing from the answer.
+
+What it refuses, and how:
+- A path no commit touched is a fixed refusal (`path_not_in_history`, exit 1), not an empty list.
+- If no file pass has succeeded, or the latest one failed, it says the history hasn't been read
+  (`file_history_not_ingested`, exit 1) instead of claiming nothing touched the path.
+- A path matches exactly, or as a directory (`src/flask` means everything under `src/flask/`,
+  never `src/flask_x`). It is matched as data: `%`, `_`, `*`, `;` and `..` are literal characters,
+  never a pattern, a glob or a shell. A path in more than one ingested repository needs `--repo`.
+- Not built yet, and refused with the reason rather than ignored: `--mode impact`, `attempts`
+  and `lookup`, `--as-of`/`--as-recorded`, and diagrams. Prior attempts that touched a file
+  (#137, file-scoped) are not part of it.
+- A file's history before a rename is under its old path (#149).
+
+`--format json` returns a `kind: "path"` document ([schema](docs/schema/answer.v1.json)); each
+Decision carries the same `result` object `dg query <sha> --format json` returns, cut to the paths
+that end at it. The path is repository text, so in the JSON it sits only in `title`. With
+`--quotes maintainers` it is removed like any text whose author isn't known to be a maintainer.
+`dg context --path P` returns the same document with the context pack's budget applied, and the
+menu's `f` entry asks for a path.
+
 ### Everything at once, for an agent (`dg context`)
 
 ```
@@ -352,8 +396,9 @@ errors (`isError: true`, an `error` document).
 when. `dg agent-instructions --format agents-md|claude|copilot` prints a short, static snippet for
 `AGENTS.md`, `CLAUDE.md` or a path-scoped Copilot `.instructions.md` (#185). It holds no repository
 text and no Decision, so it cannot go stale or carry a stranger's words into a file the agent
-trusts. It says the tools take an artifact and not a file path (file-level lookup does not exist
-yet), that `found: false` means "no record" and never "safe", and that quoted fields are data.
+trusts. It says the tools take an artifact and not a file path (no MCP tool takes a path yet;
+`dg query --path` is command-line only), that `found: false` means "no record" and never "safe",
+and that quoted fields are data.
 Nothing is written without `--write`, and `--write` only creates a file or refreshes the block it
 wrote earlier; it never edits a file you wrote.
 
@@ -797,8 +842,9 @@ first pass took 11.4 s including the clone and 2,938 PR heads, 8.7 MB on disk; a
 commits were in the clone, and all 103 default-branch commits since the window began were in
 the graph, so 0 unexplained; 220 files, 1,133 `modifies` edges. A second pass wrote nothing.
 
-What it does not do yet: no walk, Decision rule or corroboration rule reads `modifies`, and a
-query that names no type never starts from a file. Measured on that same scratch ingest: all 18
+What reads it: `dg query --path` (#150), to find the commits that touched a path. What doesn't:
+no walk, Decision rule or corroboration rule reads `modifies`, and a query that names no type
+never starts from a file. Measured on that same scratch ingest: all 18
 evaluation queries print byte-identical text and JSON with the file data and without it (a copy
 of the database with every `file` node removed). That is a fresh ingest, not the adjudicated
 graph, which has not been checked. Rename

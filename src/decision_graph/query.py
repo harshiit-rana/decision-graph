@@ -211,7 +211,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dg-query", description="Why Engine / Impact Analysis over the graph"
     )
-    parser.add_argument("query", help="entity title, #number, or sha to start from")
+    parser.add_argument("query", nargs="?", help="entity title, #number, or sha to start from")
+    parser.add_argument(
+        "--path",
+        help="start from a file or directory instead (#150): the Decisions behind the commits "
+        "that touched it, newest first, and how many touched it with none. Exact path, or "
+        "everything under a directory; never a pattern",
+    )
     parser.add_argument(
         "--mode", choices=[*(m.value for m in Mode), ATTEMPTS, LOOKUP], default=Mode.WHY.value,
         help="why: what led to this; impact: what it affects; attempts: earlier issues and "
@@ -293,6 +299,11 @@ def main(argv: list[str] | None = None) -> int:
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
         return fail("DATABASE_URL is not set")
+
+    if (args.query is None) == (args.path is None):
+        return fail("give one start: a title, #number or sha, or --path FILE_OR_DIRECTORY")
+    if args.path is not None:
+        return _main_path(args, as_json, fail, dsn)
 
     try:
         # Every bad argument here produces a sentence; a timestamp used to produce a
@@ -443,6 +454,75 @@ def main(argv: list[str] | None = None) -> int:
 
     conn.close()
     return 0
+
+
+def path_argument_error(args) -> str | None:
+    """Options `--path` doesn't take yet, each with the reason. Silently ignoring one would
+    answer a different question from the one asked."""
+    if args.mode != Mode.WHY.value:
+        return ("--path answers --mode why only. Impact, attempts and lookup from a file aren't "
+                "built (#150 scope); ask about a commit or pull request that touched it instead.")
+    if args.as_of or args.as_recorded:
+        return ("--path doesn't take --as-of or --as-recorded yet: the time rules the walk applies "
+                "to its edges (ADR 0009) aren't applied to which commits touched the file. Ask "
+                "about one of its commits.")
+    if args.limit is not None:
+        return "--limit chooses among title matches; a path isn't matched by title, so it has none."
+    if args.format not in ("text", "json"):
+        return f"--path answers in text or json; it has no {args.format} diagram."
+    if args.depth < 1:
+        return f"--depth {args.depth} cannot reach anything. Use 1 or more."
+    if args.max_paths is not None and args.max_paths < 1:
+        return f"--max-paths {args.max_paths} would keep no paths. Use 1 or more."
+    if args.quotes != "all" and args.format != "json":
+        return ("--quotes applies to --format json; the text output is for a person reading "
+                "the repository anyway")
+    return None
+
+
+def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_all: bool,
+                  quotes: str, command: str = "query") -> tuple[dict, int]:
+    """The JSON for `--path`, and its exit code. `dg context --path` calls this too, so the two
+    can't disagree. Raises path_query.PathError with the sentence for an unusable path."""
+    from . import path_query
+
+    r = path_query.query(conn, path, repo_node_id=repo_node_id, max_depth=depth,
+                         max_paths=max_paths)
+    doc = path_query.document(conn, r, list_all=list_all, quotes=quotes, request={
+        "command": command, "path": path, "mode": "why", "max_depth": depth,
+        "max_paths": max_paths, "all": list_all, "quotes": quotes,
+    })
+    return doc, path_query.exit_code(r)
+
+
+def _main_path(args, as_json: bool, fail, dsn: str) -> int:
+    from . import path_query
+
+    bad = path_argument_error(args)
+    if bad:
+        return fail(bad)
+    conn = db.connect(dsn)
+    try:
+        repo_node_id = None
+        if args.repo:
+            repo_node_id = retrieval.resolve_repo(conn, args.repo)
+            if repo_node_id is None:
+                return fail(f"repo {args.repo!r} has not been ingested")
+        try:
+            if as_json:
+                doc, code = path_document(conn, args.path, repo_node_id=repo_node_id,
+                                          depth=args.depth, max_paths=args.max_paths,
+                                          list_all=args.all, quotes=args.quotes)
+                print(contract.dumps(doc))
+                return code
+            r = path_query.query(conn, args.path, repo_node_id=repo_node_id,
+                                 max_depth=args.depth, max_paths=args.max_paths)
+        except path_query.PathError as exc:
+            return fail(str(exc))
+        path_query.render_text(conn, r, list_all=args.all, verbose=args.verbose)
+        return path_query.exit_code(r)
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":

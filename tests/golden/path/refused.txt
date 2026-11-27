@@ -1,0 +1,9 @@
+Why does this path look the way it does?   'src/nope.py'
+
+  No answer — and that is a result, not a failure
+
+    No commit in the ingested window touched this path, as the local clone records it. Paths
+    are matched exactly, or as a directory prefix. A file renamed in the window is under its
+    new name only (#149), and work older than the window isn't ingested.
+
+    file passes: last ok; changed files read for 4 of 5 commits in the graph

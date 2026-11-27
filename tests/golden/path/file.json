@@ -1,0 +1,664 @@
+{
+  "schema_version": 1,
+  "kind": "path",
+  "query": "src/app.py",
+  "path": "src/app.py",
+  "match": "file",
+  "repository_text_fields": [
+    "title",
+    "excerpt",
+    "body"
+  ],
+  "files": [
+    {
+      "node_id": "node#1",
+      "type": "file",
+      "external_id": null,
+      "ref": "file",
+      "url": null,
+      "title": "src/app.py",
+      "author_association": null,
+      "untrusted": true
+    }
+  ],
+  "found": true,
+  "file_coverage": {
+    "commits_touching": 4,
+    "with_decision": 1,
+    "only_through_other_thread": 1,
+    "only_inferred": 1,
+    "without_decision": 1,
+    "graph_commits": 5,
+    "commits_files_not_in_clone": 1,
+    "commits_files_not_read": 0,
+    "last_file_pass_at": "2026-07-01T00:00:00+00:00",
+    "last_file_pass_outcome": "ok",
+    "statement": [
+      "1 of 4 commits that touched this file in the window belong to a Decision.",
+      "Not counted: 1 that reach one only through another thread, 1 only by inferred edges.",
+      "Changed files unknown for 1 of the 5 commits in the graph (1 not in the clone, 0 not read yet), so the count above can be low."
+    ]
+  },
+  "decisions": [
+    {
+      "decision_node_id": "node#2",
+      "attribution": "own_thread",
+      "newest_touch_at": "2026-03-01T00:00:00+00:00",
+      "commits": [
+        {
+          "node_id": "node#3",
+          "type": "commit",
+          "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ref": "commit aaaaaaa",
+          "url": "https://example.invalid/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "title": "configurable app",
+          "committed_at": "2026-03-01T00:00:00+00:00",
+          "changes": [
+            {
+              "file_node_id": "node#1",
+              "change": "modified",
+              "edge_id": "edge#1"
+            }
+          ],
+          "attribution": "own_thread",
+          "author_association": null,
+          "untrusted": true
+        }
+      ],
+      "result": {
+        "start": {
+          "node_id": "node#3",
+          "type": "commit",
+          "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ref": "commit aaaaaaa",
+          "url": "https://example.invalid/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "title": "configurable app",
+          "match": "path",
+          "author_association": null,
+          "untrusted": true
+        },
+        "found": true,
+        "used_inferred_fallback": false,
+        "scope": "own_thread",
+        "truncated": null,
+        "tiers": {
+          "explicit": {
+            "meaning": "stated in the repository itself — a closing keyword, a review, a commit list",
+            "strength": "strong"
+          }
+        },
+        "paths": [
+          {
+            "tier": "explicit",
+            "hops": 2,
+            "crosses_thread": null,
+            "nodes": [
+              {
+                "node_id": "node#3",
+                "type": "commit",
+                "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "ref": "commit aaaaaaa",
+                "url": "https://example.invalid/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "title": "configurable app",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#4",
+                "type": "pull_request",
+                "external_id": "101",
+                "ref": "pull request #101",
+                "url": "https://example.invalid/pull_request/101",
+                "title": "fix: make the app configurable",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#2",
+                "type": "decision",
+                "external_id": "thread:R:100",
+                "ref": "decision",
+                "url": null,
+                "title": "make the app configurable",
+                "author_association": null,
+                "untrusted": true
+              }
+            ],
+            "steps": [
+              {
+                "edge_id": "edge#2",
+                "edge_type": "implements",
+                "from_node_id": "node#3",
+                "to_node_id": "node#4",
+                "traversed": "dst_to_src",
+                "phrase": "is implemented by",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              },
+              {
+                "edge_id": "edge#3",
+                "edge_type": "implemented_by",
+                "from_node_id": "node#4",
+                "to_node_id": "node#2",
+                "traversed": "dst_to_src",
+                "phrase": "implemented",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              }
+            ]
+          }
+        ],
+        "decisions": [
+          {
+            "node_id": "node#2",
+            "status": "reconstructed",
+            "implementers": [
+              {
+                "type": "pull_request",
+                "external_id": "101",
+                "ref": "pull request #101",
+                "url": "https://example.invalid/pull_request/101",
+                "merged": true,
+                "merged_at": "2026-01-02T00:00:00+00:00"
+              }
+            ],
+            "reviewers": []
+          }
+        ],
+        "conflicts": [],
+        "context": {
+          "node_id": "node#3",
+          "ref": "commit aaaaaaa",
+          "excerpt": "configurable app",
+          "author_association": null,
+          "untrusted": true
+        },
+        "refusal": null
+      }
+    },
+    {
+      "decision_node_id": "node#5",
+      "attribution": "other_thread",
+      "newest_touch_at": "2026-04-01T00:00:00+00:00",
+      "commits": [
+        {
+          "node_id": "node#6",
+          "type": "commit",
+          "external_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "ref": "commit bbbbbbb",
+          "url": "https://example.invalid/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "title": "touch app on the way",
+          "committed_at": "2026-04-01T00:00:00+00:00",
+          "changes": [
+            {
+              "file_node_id": "node#1",
+              "change": "modified",
+              "edge_id": "edge#4"
+            }
+          ],
+          "attribution": "other_thread",
+          "author_association": null,
+          "untrusted": true
+        }
+      ],
+      "result": {
+        "start": {
+          "node_id": "node#6",
+          "type": "commit",
+          "external_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "ref": "commit bbbbbbb",
+          "url": "https://example.invalid/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "title": "touch app on the way",
+          "match": "path",
+          "author_association": null,
+          "untrusted": true
+        },
+        "found": true,
+        "used_inferred_fallback": false,
+        "scope": "other_thread",
+        "truncated": null,
+        "tiers": {
+          "explicit": {
+            "meaning": "stated in the repository itself — a closing keyword, a review, a commit list",
+            "strength": "strong"
+          }
+        },
+        "paths": [
+          {
+            "tier": "explicit",
+            "hops": 3,
+            "crosses_thread": {
+              "step_index": 1,
+              "from_node_id": "node#7",
+              "to_node_id": "node#8",
+              "edge_type": "references",
+              "from_thread": "thread:R:300",
+              "to_thread": "thread:R:200"
+            },
+            "nodes": [
+              {
+                "node_id": "node#6",
+                "type": "commit",
+                "external_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "ref": "commit bbbbbbb",
+                "url": "https://example.invalid/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "title": "touch app on the way",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#7",
+                "type": "pull_request",
+                "external_id": "301",
+                "ref": "pull request #301",
+                "url": "https://example.invalid/pull_request/301",
+                "title": "fix: an unrelated change",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#8",
+                "type": "issue",
+                "external_id": "200",
+                "ref": "issue #200",
+                "url": "https://example.invalid/issue/200",
+                "title": "split the helpers module",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#5",
+                "type": "decision",
+                "external_id": "thread:R:200",
+                "ref": "decision",
+                "url": null,
+                "title": "split the helpers module",
+                "author_association": null,
+                "untrusted": true
+              }
+            ],
+            "steps": [
+              {
+                "edge_id": "edge#5",
+                "edge_type": "implements",
+                "from_node_id": "node#6",
+                "to_node_id": "node#7",
+                "traversed": "dst_to_src",
+                "phrase": "is implemented by",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              },
+              {
+                "edge_id": "edge#6",
+                "edge_type": "references",
+                "from_node_id": "node#7",
+                "to_node_id": "node#8",
+                "traversed": "src_to_dst",
+                "phrase": "references",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              },
+              {
+                "edge_id": "edge#7",
+                "edge_type": "motivated_by",
+                "from_node_id": "node#8",
+                "to_node_id": "node#5",
+                "traversed": "dst_to_src",
+                "phrase": "motivated",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              }
+            ]
+          }
+        ],
+        "decisions": [
+          {
+            "node_id": "node#5",
+            "status": "reconstructed",
+            "implementers": [
+              {
+                "type": "pull_request",
+                "external_id": "201",
+                "ref": "pull request #201",
+                "url": "https://example.invalid/pull_request/201",
+                "merged": true,
+                "merged_at": "2026-01-02T00:00:00+00:00"
+              }
+            ],
+            "reviewers": []
+          }
+        ],
+        "conflicts": [],
+        "context": {
+          "node_id": "node#6",
+          "ref": "commit bbbbbbb",
+          "excerpt": "touch app on the way",
+          "author_association": null,
+          "untrusted": true
+        },
+        "refusal": null
+      }
+    },
+    {
+      "decision_node_id": "node#9",
+      "attribution": "inferred",
+      "newest_touch_at": "2026-05-01T00:00:00+00:00",
+      "commits": [
+        {
+          "node_id": "node#10",
+          "type": "commit",
+          "external_id": "cccccccccccccccccccccccccccccccccccccccc",
+          "ref": "commit ccccccc",
+          "url": "https://example.invalid/commit/cccccccccccccccccccccccccccccccccccccccc",
+          "title": "a guess",
+          "committed_at": "2026-05-01T00:00:00+00:00",
+          "changes": [
+            {
+              "file_node_id": "node#1",
+              "change": "modified",
+              "edge_id": "edge#8"
+            }
+          ],
+          "attribution": "inferred",
+          "author_association": null,
+          "untrusted": true
+        }
+      ],
+      "result": {
+        "start": {
+          "node_id": "node#10",
+          "type": "commit",
+          "external_id": "cccccccccccccccccccccccccccccccccccccccc",
+          "ref": "commit ccccccc",
+          "url": "https://example.invalid/commit/cccccccccccccccccccccccccccccccccccccccc",
+          "title": "a guess",
+          "match": "path",
+          "author_association": null,
+          "untrusted": true
+        },
+        "found": true,
+        "used_inferred_fallback": true,
+        "scope": "other_thread",
+        "truncated": null,
+        "tiers": {
+          "inferred": {
+            "meaning": "the system's own guess; no explicit path existed, so this is not a record",
+            "strength": "weak — treat as a lead, not a record"
+          }
+        },
+        "paths": [
+          {
+            "tier": "inferred",
+            "hops": 2,
+            "crosses_thread": {
+              "step_index": 0,
+              "from_node_id": "node#10",
+              "to_node_id": "node#11",
+              "edge_type": "references",
+              "from_thread": "thread:R:400",
+              "to_thread": "thread:R:500"
+            },
+            "nodes": [
+              {
+                "node_id": "node#10",
+                "type": "commit",
+                "external_id": "cccccccccccccccccccccccccccccccccccccccc",
+                "ref": "commit ccccccc",
+                "url": "https://example.invalid/commit/cccccccccccccccccccccccccccccccccccccccc",
+                "title": "a guess",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#11",
+                "type": "pull_request",
+                "external_id": "501",
+                "ref": "pull request #501",
+                "url": "https://example.invalid/pull_request/501",
+                "title": "fix: a guessed reason",
+                "author_association": null,
+                "untrusted": true
+              },
+              {
+                "node_id": "node#9",
+                "type": "decision",
+                "external_id": "thread:R:500",
+                "ref": "decision",
+                "url": null,
+                "title": "a guessed reason",
+                "author_association": null,
+                "untrusted": true
+              }
+            ],
+            "steps": [
+              {
+                "edge_id": "edge#9",
+                "edge_type": "references",
+                "from_node_id": "node#10",
+                "to_node_id": "node#11",
+                "traversed": "src_to_dst",
+                "phrase": "references",
+                "evidence_tier": "inferred",
+                "tag": "inferred",
+                "extractor": "test_fixture",
+                "source_ref": null
+              },
+              {
+                "edge_id": "edge#10",
+                "edge_type": "implemented_by",
+                "from_node_id": "node#11",
+                "to_node_id": "node#9",
+                "traversed": "dst_to_src",
+                "phrase": "implemented",
+                "evidence_tier": "explicit",
+                "tag": "explicit",
+                "extractor": "test_fixture",
+                "source_ref": null
+              }
+            ]
+          }
+        ],
+        "decisions": [
+          {
+            "node_id": "node#9",
+            "status": "reconstructed",
+            "implementers": [
+              {
+                "type": "pull_request",
+                "external_id": "501",
+                "ref": "pull request #501",
+                "url": "https://example.invalid/pull_request/501",
+                "merged": true,
+                "merged_at": "2026-01-02T00:00:00+00:00"
+              }
+            ],
+            "reviewers": []
+          }
+        ],
+        "conflicts": [],
+        "context": {
+          "node_id": "node#10",
+          "ref": "commit ccccccc",
+          "excerpt": "a guess",
+          "author_association": null,
+          "untrusted": true
+        },
+        "refusal": null
+      }
+    }
+  ],
+  "without_decision": {
+    "count": 1,
+    "listed": false,
+    "commits": []
+  },
+  "refusal": null,
+  "gaps": [
+    {
+      "code": "commit_files_unknown",
+      "detail": "For some commits in the graph the changed files aren't known (not in the clone, or not read yet), so they can be missing here."
+    },
+    {
+      "code": "commits_without_decision",
+      "detail": "Some commits that touched this path reach no Decision."
+    },
+    {
+      "code": "decision_only_through_other_thread",
+      "detail": "Some commits reach a Decision only through another thread: that thread's reason, not theirs."
+    },
+    {
+      "code": "inferred_only",
+      "detail": "Some commits reach a Decision only by inferred edges: a lead, not a record."
+    },
+    {
+      "code": "renames_not_followed",
+      "detail": "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path."
+    }
+  ],
+  "caveats": [
+    "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.",
+    "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its own and names an issue or pull request in its message counts as that thread's."
+  ],
+  "coverage": {
+    "repository": {
+      "name": "o/pathfix",
+      "window_floor": null,
+      "ingested_through": null,
+      "last_ingested_at": null,
+      "last_run_status": null,
+      "last_run_note": null,
+      "resources": {}
+    },
+    "checks": [
+      {
+        "subject": "repository",
+        "status": "unknown",
+        "reason": "no_ingestion_record",
+        "detail": "The database has no ingestion cursor for this repository, so completeness can't be stated."
+      }
+    ]
+  },
+  "quotes": {
+    "mode": "all",
+    "suppressed": 0
+  },
+  "provenance": {
+    "request": {
+      "command": "query",
+      "path": "src/app.py",
+      "mode": "why",
+      "max_depth": 3,
+      "max_paths": null,
+      "all": false,
+      "quotes": "all"
+    },
+    "engine": "(fixed)",
+    "used": {
+      "nodes": [
+        "node#4",
+        "node#2",
+        "node#8",
+        "node#5",
+        "node#7",
+        "node#11",
+        "node#9",
+        "node#1",
+        "node#3",
+        "node#6",
+        "node#10"
+      ],
+      "edges": [
+        {
+          "edge_id": "edge#3",
+          "edge_type": "implemented_by",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#7",
+          "edge_type": "motivated_by",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#10",
+          "edge_type": "implemented_by",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#2",
+          "edge_type": "implements",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#1",
+          "edge_type": "modifies",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#5",
+          "edge_type": "implements",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#6",
+          "edge_type": "references",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#4",
+          "edge_type": "modifies",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#9",
+          "edge_type": "references",
+          "evidence_tier": "inferred",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        },
+        {
+          "edge_id": "edge#8",
+          "edge_type": "modifies",
+          "evidence_tier": "explicit",
+          "observed_at": "2026-01-01T00:00:00+00:00",
+          "valid_from": "2026-01-01T00:00:00+00:00",
+          "created_at": "(fixed)"
+        }
+      ]
+    }
+  }
+}

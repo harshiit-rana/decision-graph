@@ -39,6 +39,19 @@ class ActionTableTest(unittest.TestCase):
         self.assertIn("Ask why", labels)
         self.assertIn("Trace impact", labels)
 
+    def test_a_file_has_a_door_and_it_asks_with_path(self) -> None:
+        # #150: the question about code itself. The entry must reach `dg query --path`, and an
+        # empty answer must end the action rather than query for nothing.
+        action = next(a for a in menu.ACTIONS if a.key == "f")
+        with mock.patch.object(menu, "_ask", return_value="src/flask/app.py"), \
+             mock.patch("decision_graph.query.main", return_value=0) as main:
+            action.run(None)
+        main.assert_called_once_with(["--path", "src/flask/app.py"])
+        with mock.patch.object(menu, "_ask", return_value=""), \
+             mock.patch("decision_graph.query.main") as main, redirect_stdout(io.StringIO()):
+            action.run(None)
+        main.assert_not_called()
+
     def test_browsing_needs_no_prior_knowledge_and_comes_first(self) -> None:
         # Every other query action opens by asking you to name something. Browsing is the
         # only entry that asks nothing, so it is the one a first-time reader must land on

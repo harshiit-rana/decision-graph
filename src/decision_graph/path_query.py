@@ -1,0 +1,534 @@
+"""Why does this file look the way it does? `dg query --path` (issue #150).
+
+A path is a new kind of start, nothing more. It resolves to `file` nodes (#148), then to the
+commits whose current `modifies` edges touch them, and each commit gets the ordinary Why answer
+`dg query <sha>` would give it (PRD §6: a feature is a thin view; there is no new reasoning).
+Those answers are grouped by the Decision they reach, so the reader sees each Decision once,
+answered from the newest commit that touched the path for it, with the other commits listed.
+
+What a commit's answer counts as is the engine's own reading, unchanged:
+- `own_thread`: an explicit path to the Decision that doesn't leave the commit's thread;
+- `other_thread`: the only paths cross into another thread first (#129), so the Decision is that
+  thread's reason, not this commit's;
+- `inferred`: no explicit path existed and the answer uses inferred edges (a lead, not a record).
+Only `own_thread` counts toward the coverage line's "belong to a Decision". The other two are
+counted beside it and shown separately, never folded in.
+
+What it can't see is said, not guessed:
+- no successful file pass, or a failed latest one, is a refusal of its own
+  (`file_history_not_ingested`), never "no commit touched this path";
+- commits whose changed files aren't known (not in the clone, or not read yet) are counted on
+  every answer, because they can be missing from it;
+- renames aren't followed (#149), so history before a rename is under the old path.
+
+Paths are repository text. They're matched as data (equality and `starts_with`, never LIKE, a
+glob or a shell), they sit only in `title` fields in the JSON, and the text output prints them
+through `render.one_line`.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from . import conflicts, contract, coverage, reasoning, render, trace
+from .reasoning import Answer, Mode
+from .retrieval import Candidate
+
+KIND_ORDER = {"own_thread": 0, "other_thread": 1, "inferred": 2}
+
+# Fixed sentences. None of them interpolates a path; the path is in its own field.
+REFUSALS = {
+    "file_history_not_ingested": (
+        "Which files each commit changed has not been read for this repository (no successful "
+        "file pass, or the latest one failed), so the graph can't say whether any commit touched "
+        "this path. Run `dg ingest`; `dg status` shows the file pass."
+    ),
+    "path_not_in_history": (
+        "No commit in the ingested window touched this path, as the local clone records it. "
+        "Paths are matched exactly, or as a directory prefix. A file renamed in the window is "
+        "under its new name only (#149), and work older than the window isn't ingested."
+    ),
+    "no_rationale_recorded": (
+        "Commits touched this path, but none of them reaches a Decision: nothing in the ingested "
+        "window records why they were made. The rubric needs a motivating issue and merged work "
+        "in the same conversation."
+    ),
+}
+RENAMES_CAVEAT = (
+    "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's "
+    "history before a rename is under its old path."
+)
+ATTRIBUTION_CAVEAT = (
+    "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its "
+    "own and names an issue or pull request in its message counts as that thread's."
+)
+GAPS = {
+    "path_not_in_history": "No commit in the ingested window touched this path.",
+    "file_history_not_ingested": "The repository's changed files have not been read, so nothing "
+    "here says whether the path was touched.",
+    "file_history_stale": "The latest file pass failed, so commits since the last successful "
+    "one may be missing.",
+    "commit_files_unknown": "For some commits in the graph the changed files aren't known (not in "
+    "the clone, or not read yet), so they can be missing here.",
+    "commits_without_decision": "Some commits that touched this path reach no Decision.",
+    "decision_only_through_other_thread": "Some commits reach a Decision only through another "
+    "thread: that thread's reason, not theirs.",
+    "inferred_only": "Some commits reach a Decision only by inferred edges: a lead, not a record.",
+    "renames_not_followed": RENAMES_CAVEAT,
+}
+
+
+class PathError(ValueError):
+    """A sentence for a path argument that can't be answered as given."""
+
+
+@dataclass
+class Touch:
+    """One commit that touched the path, and its Why answer."""
+
+    node_id: int
+    sha: str
+    title: str | None
+    url: str | None
+    committed_at: datetime | None
+    changes: list[tuple[int, str, int]]  # (file node id, change, modifies edge id)
+    answer: Answer | None = None
+    # Decision node id -> the best attribution this commit has to it.
+    decisions: dict[int, str] = field(default_factory=dict)
+
+    @property
+    def best(self) -> str | None:
+        return min(self.decisions.values(), key=KIND_ORDER.__getitem__) if self.decisions else None
+
+
+@dataclass
+class Group:
+    """One Decision, every commit on the path that reaches it, and the answer shown for it."""
+
+    decision_id: int
+    attribution: str
+    touches: list[Touch]
+    representative: Touch
+    answer: Answer  # the representative's own answer, cut to the paths ending at this Decision
+
+    @property
+    def newest(self) -> datetime | None:
+        return self.representative.committed_at
+
+
+@dataclass
+class Result:
+    query: str
+    path: str | None
+    match: str | None  # file | directory | None
+    repo_node_id: int | None
+    files: list[dict[str, Any]]
+    history: dict[str, Any]
+    touches: list[Touch]
+    groups: list[Group]
+    refusal: str | None
+
+    def count(self, kind: str | None) -> int:
+        return sum(1 for t in self.touches if t.best == kind)
+
+
+# ---------------------------------------------------------------------------
+# Resolving the path
+# ---------------------------------------------------------------------------
+
+
+def normalise(text: str) -> tuple[str, bool]:
+    """The path as stored, and whether the caller marked it a directory (a trailing `/`).
+
+    Only spelling git never produces is removed: a leading `./` or `/`, a trailing `/`, a doubled
+    `/`. Nothing is resolved: `..` stays `..` and matches nothing, which is the answer.
+    """
+    p = text
+    while "//" in p:
+        p = p.replace("//", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    p = p.lstrip("/")
+    directory = p.endswith("/")
+    p = p.rstrip("/")
+    if p in ("", "."):
+        raise PathError("--path needs a file or directory inside the repository, such as "
+                        "src/flask/app.py or src/flask/")
+    return p, directory
+
+
+def _matching_files(conn, path: str, *, directory: bool, repo_node_id: int | None):
+    """(match, rows). Exact first, then everything under `path/`. Parameters, never patterns."""
+    repo = "AND n.repo_node_id = %(repo)s" if repo_node_id is not None else ""
+    base = f"""
+        SELECT n.id AS node_id, n.repo_node_id, f.path, n.url
+          FROM file f JOIN node n ON n.id = f.node_id
+         WHERE n.node_type = 'file' {repo} AND """
+    if not directory:
+        rows = conn.execute(base + "f.path = %(p)s ORDER BY n.repo_node_id, f.path, n.id",
+                            {"p": path, "repo": repo_node_id}).fetchall()
+        if rows:
+            return "file", rows
+    rows = conn.execute(base + "starts_with(f.path, %(p)s) ORDER BY n.repo_node_id, f.path, n.id",
+                        {"p": path + "/", "repo": repo_node_id}).fetchall()
+    return ("directory", rows) if rows else (None, [])
+
+
+def resolve(conn, text: str, *, repo_node_id: int | None = None):
+    """(path, match, repo_node_id, file rows). Raises PathError for an unanswerable argument."""
+    path, directory = normalise(text)
+    match, rows = _matching_files(conn, path, directory=directory, repo_node_id=repo_node_id)
+    if not rows and "\\" in path:
+        # A Windows-style path, typed with backslashes. Tried only after the stored form missed,
+        # because a stored backslash is a real character (doubled, by gitclone.decode_path).
+        alt, _ = normalise(path.replace("\\", "/"))
+        match, rows = _matching_files(conn, alt, directory=directory, repo_node_id=repo_node_id)
+        if rows:
+            path = alt
+    repos = sorted({r["repo_node_id"] for r in rows})
+    if len(repos) > 1:
+        names = conn.execute("SELECT external_id FROM node WHERE id = ANY(%s) ORDER BY external_id",
+                             (repos,)).fetchall()
+        raise PathError("this path exists in more than one ingested repository ("
+                        + ", ".join(r["external_id"] for r in names)
+                        + "); pass --repo owner/name")
+    if repos:
+        repo_node_id = repos[0]
+    elif repo_node_id is None:
+        repo_node_id = coverage.single_repository(conn)
+    return path, match, repo_node_id, rows
+
+
+def file_history(conn, repo_node_id: int | None) -> dict[str, Any]:
+    """What the file passes have and haven't read for this repository."""
+    empty = {"last_pass_at": None, "last_pass_outcome": None, "ever_succeeded": False,
+             "graph_commits": 0, "commits_read": 0, "not_in_clone": 0, "not_read": 0}
+    if repo_node_id is None:
+        return empty
+    if conn.execute("SELECT to_regclass('public.file_ingestion_pass') AS t").fetchone()["t"] is None:
+        return empty
+    last = conn.execute(
+        "SELECT finished_at, outcome FROM file_ingestion_pass WHERE repo_node_id = %s "
+        "ORDER BY finished_at DESC NULLS LAST, id DESC LIMIT 1", (repo_node_id,)).fetchone()
+    ok = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM file_ingestion_pass WHERE repo_node_id = %s "
+        "AND outcome = 'ok') AS e", (repo_node_id,)).fetchone()["e"]
+    counts = conn.execute(
+        """
+        SELECT count(*) AS graph_commits,
+               count(*) FILTER (WHERE cf.outcome = 'extracted') AS commits_read,
+               count(*) FILTER (WHERE cf.outcome = 'not_in_clone') AS not_in_clone,
+               count(*) FILTER (WHERE cf.commit_node_id IS NULL) AS not_read
+          FROM node n LEFT JOIN commit_files cf ON cf.commit_node_id = n.id
+         WHERE n.repo_node_id = %s AND n.node_type = 'commit'
+        """, (repo_node_id,)).fetchone()
+    return {"last_pass_at": last["finished_at"] if last else None,
+            "last_pass_outcome": last["outcome"] if last else None,
+            "ever_succeeded": bool(ok), **{k: counts[k] for k in empty if k in counts}}
+
+
+def touching_commits(conn, file_ids: list[int]) -> list[Touch]:
+    """Commits whose current `modifies` edges reach these files, newest first."""
+    if not file_ids:
+        return []
+    rows = conn.execute(
+        """
+        SELECT n.id, c.sha, n.title, n.url, c.committed_at,
+               array_agg(m.dst_node_id ORDER BY m.dst_node_id) AS file_ids,
+               array_agg(fc.change ORDER BY m.dst_node_id) AS changes,
+               array_agg(m.id ORDER BY m.dst_node_id) AS edge_ids
+          FROM edge m
+          JOIN node n ON n.id = m.src_node_id
+          JOIN commit c ON c.node_id = n.id
+          LEFT JOIN file_change fc ON fc.edge_id = m.id
+         WHERE m.edge_type = 'modifies' AND m.dst_node_id = ANY(%s)
+           AND m.valid_to IS NULL AND m.retracted_at IS NULL
+         GROUP BY n.id, c.sha, n.title, n.url, c.committed_at
+         ORDER BY c.committed_at DESC NULLS LAST, n.id DESC
+        """, (file_ids,)).fetchall()
+    return [Touch(r["id"], r["sha"], r["title"], r["url"], r["committed_at"],
+                  list(zip(r["file_ids"], r["changes"], r["edge_ids"]))) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Attribution: the engine's answers, grouped
+# ---------------------------------------------------------------------------
+
+
+def _path_kind(answer: Answer, path) -> str:
+    if answer.used_inferred_fallback:
+        return "inferred"
+    return "other_thread" if path.thread_crossing is not None else "own_thread"
+
+
+def attribute(conn, touches: list[Touch], *, max_depth: int,
+              max_paths: int | None) -> list[Group]:
+    for t in touches:
+        t.answer = reasoning.reason(conn, t.node_id, Mode.WHY, max_depth=max_depth)
+        for p in t.answer.paths:
+            if p.ref(p.target_id).node_type != "decision":
+                continue
+            kind = _path_kind(t.answer, p)
+            old = t.decisions.get(p.target_id)
+            if old is None or KIND_ORDER[kind] < KIND_ORDER[old]:
+                t.decisions[p.target_id] = kind
+
+    by_decision: dict[int, list[Touch]] = {}
+    for t in touches:  # already newest first
+        for d in t.decisions:
+            by_decision.setdefault(d, []).append(t)
+
+    groups = []
+    for d, ts in by_decision.items():
+        kind = min((t.decisions[d] for t in ts), key=KIND_ORDER.__getitem__)
+        rep = next(t for t in ts if t.decisions[d] == kind)
+        paths = [p for p in rep.answer.paths
+                 if p.target_id == d and _path_kind(rep.answer, p) == kind]
+        kept, omitted = reasoning._bounded(paths, max_paths)
+        answer = dataclasses.replace(rep.answer, paths=kept, paths_omitted=omitted,
+                                     max_paths=max_paths)
+        groups.append(Group(d, kind, ts, rep, answer))
+    groups.sort(key=lambda g: (KIND_ORDER[g.attribution],
+                               -(g.newest.timestamp() if g.newest else float("-inf")),
+                               g.decision_id))
+    return groups
+
+
+def query(conn, text: str, *, repo_node_id: int | None = None,
+          max_depth: int = reasoning.DEFAULT_MAX_DEPTH, max_paths: int | None = None) -> Result:
+    path, match, repo_node_id, rows = resolve(conn, text, repo_node_id=repo_node_id)
+    history = file_history(conn, repo_node_id)
+    files = [{"node_id": r["node_id"], "path": r["path"], "url": r["url"]} for r in rows]
+    if not rows:
+        unknown = not history["ever_succeeded"] or history["last_pass_outcome"] != "ok"
+        refusal = "file_history_not_ingested" if unknown else "path_not_in_history"
+        return Result(text, path, None, repo_node_id, [], history, [], [], refusal)
+    touches = touching_commits(conn, [f["node_id"] for f in files])
+    groups = attribute(conn, touches, max_depth=max_depth, max_paths=max_paths)
+    refusal = None if groups else "no_rationale_recorded"
+    return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal)
+
+
+# ---------------------------------------------------------------------------
+# The coverage line, and the JSON
+# ---------------------------------------------------------------------------
+
+
+def coverage_counts(r: Result) -> dict[str, int]:
+    h = r.history
+    return {
+        "commits_touching": len(r.touches),
+        "with_decision": r.count("own_thread"),
+        "only_through_other_thread": r.count("other_thread"),
+        "only_inferred": r.count("inferred"),
+        "without_decision": r.count(None),
+        "graph_commits": h["graph_commits"],
+        "commits_files_not_in_clone": h["not_in_clone"],
+        "commits_files_not_read": h["not_read"],
+    }
+
+
+def coverage_statement(r: Result) -> list[str]:
+    """The coverage lines. Numbers only, in fixed sentences: no repository text."""
+    c = coverage_counts(r)
+    what = "this directory" if r.match == "directory" else "this file"
+    lines = [f"{c['with_decision']} of {c['commits_touching']} commits that touched {what} in the "
+             "window belong to a Decision."]
+    if c["only_through_other_thread"] or c["only_inferred"]:
+        lines.append(f"Not counted: {c['only_through_other_thread']} that reach one only through "
+                     f"another thread, {c['only_inferred']} only by inferred edges.")
+    unknown = c["commits_files_not_in_clone"] + c["commits_files_not_read"]
+    lines.append(f"Changed files unknown for {unknown} of the {c['graph_commits']} commits in the "
+                 f"graph ({c['commits_files_not_in_clone']} not in the clone, "
+                 f"{c['commits_files_not_read']} not read yet)"
+                 + (", so the count above can be low." if unknown else "."))
+    return lines
+
+
+def gaps(r: Result) -> list[dict[str, str]]:
+    codes = set()
+    if r.refusal in ("path_not_in_history", "file_history_not_ingested"):
+        codes.add(r.refusal)
+    if r.history["ever_succeeded"] and r.history["last_pass_outcome"] != "ok":
+        codes.add("file_history_stale")
+    if r.history["not_in_clone"] or r.history["not_read"]:
+        codes.add("commit_files_unknown")
+    if r.count(None):
+        codes.add("commits_without_decision")
+    if r.count("other_thread"):
+        codes.add("decision_only_through_other_thread")
+    if r.count("inferred"):
+        codes.add("inferred_only")
+    codes.add("renames_not_followed")
+    return [{"code": k, "detail": v} for k, v in GAPS.items() if k in codes]
+
+
+def _commit_doc(t: Touch) -> dict[str, Any]:
+    doc = contract.node_doc(t.node_id, "commit", t.sha, t.title, t.url)
+    doc["committed_at"] = t.committed_at
+    # `edge_id` is the `modifies` edge, so provenance lists the file edges this was built from.
+    doc["changes"] = [{"file_node_id": fid, "change": ch, "edge_id": eid}
+                      for fid, ch, eid in t.changes]
+    doc["attribution"] = t.best
+    return doc
+
+
+def _file_doc(f: dict[str, Any]) -> dict[str, Any]:
+    # Not `node_doc`'s `ref`/`external_id`: for a file both would be the path, and the path is
+    # repository text, which the contract confines to `title` (rule 2).
+    return {"node_id": f["node_id"], "type": "file", "external_id": None, "ref": "file",
+            "url": f["url"], "title": f["path"]}
+
+
+def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
+             request: dict[str, Any]) -> dict[str, Any]:
+    groups = []
+    for g in r.groups:
+        rep = g.representative
+        facts = contract.read_facts(conn, g.answer)
+        cand = Candidate(rep.node_id, "commit", rep.sha, rep.title, "path", 0.0)
+        groups.append({
+            "decision_node_id": g.decision_id,
+            "attribution": g.attribution,
+            "newest_touch_at": g.newest,
+            "commits": [_commit_doc(t) for t in g.touches],
+            "result": contract.result_doc(cand, g.answer, facts, url=rep.url,
+                                          conflicts=conflicts.detect(conn, g.answer)),
+        })
+    without = [t for t in r.touches if t.best is None]
+    doc = {
+        "schema_version": contract.SCHEMA_VERSION,
+        "kind": "path",
+        "query": r.query,
+        "path": r.path,
+        "match": r.match,
+        "repository_text_fields": list(contract.REPOSITORY_TEXT_FIELDS),
+        "files": [_file_doc(f) for f in r.files],
+        "found": bool(r.groups),
+        "file_coverage": {
+            **coverage_counts(r),
+            "last_file_pass_at": r.history["last_pass_at"],
+            "last_file_pass_outcome": r.history["last_pass_outcome"],
+            "statement": coverage_statement(r) if r.files else [],
+        },
+        "decisions": groups,
+        "without_decision": {
+            "count": len(without),
+            "listed": list_all,
+            "commits": [_commit_doc(t) for t in without] if list_all else [],
+        },
+        "refusal": None if r.refusal is None else {"kind": r.refusal,
+                                                   "message": REFUSALS[r.refusal]},
+        "gaps": gaps(r),
+        "caveats": [RENAMES_CAVEAT, ATTRIBUTION_CAVEAT],
+        "coverage": coverage.compute(conn, start_node_ids=[], repo_node_id=r.repo_node_id),
+    }
+    return contract.finish_from_db(conn, doc, quotes, request=request)
+
+
+def exit_code(r: Result) -> int:
+    """0 for an answer or a refusal about a path the history holds; 1 when it holds no such path."""
+    return 1 if r.refusal in ("path_not_in_history", "file_history_not_ingested") else 0
+
+
+# ---------------------------------------------------------------------------
+# Text
+# ---------------------------------------------------------------------------
+
+
+_ATTRIBUTION_HEADING = {
+    "own_thread": "Decisions behind the commits that touched it, newest first",
+    "other_thread": "Reached only through another thread (that thread's reason, not counted)",
+    "inferred": "Reached only by inferred edges (a lead, not a record; not counted)",
+}
+
+
+# How a listed commit reaches the group's Decision, when that differs from its own thread.
+_ALSO = {"other_thread": "  (only through another thread)",
+         "inferred": "  (only by inferred edges)"}
+
+
+def _short(t: Touch) -> str:
+    when = f"{t.committed_at:%Y-%m-%d}" if t.committed_at else "date unknown"
+    return f"{trace.ref('commit', t.sha)}  {render.dim(when)}  {render.one_line(t.title)[:56]}"
+
+
+def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=None) -> None:
+    from . import query as query_module
+
+    out = out or sys.stdout
+    p = lambda s="": print(s, file=out)  # noqa: E731
+    p(render.bold("Why does this path look the way it does?   ")
+      + render.dim(repr(render.one_line(r.query))))
+    p()
+    if r.refusal in ("path_not_in_history", "file_history_not_ingested"):
+        p(render.bold("  No answer — and that is a result, not a failure"))
+        p()
+        for line in _wrap(REFUSALS[r.refusal]):
+            p(f"    {line}")
+        p()
+        if r.history["graph_commits"]:
+            p(render.dim(f"    file passes: last {r.history['last_pass_outcome'] or 'never run'}; "
+                         f"changed files read for {r.history['commits_read']} of "
+                         f"{r.history['graph_commits']} commits in the graph"))
+            p()
+        return
+
+    if r.match == "file":
+        p(f"  file       {render.bold(render.one_line(r.files[0]['path']))}")
+    else:
+        p(f"  directory  {render.bold(render.one_line(r.path) + '/')}  "
+          f"{render.dim(render.plural(len(r.files), 'file') + ' under it in the history')}")
+    p()
+    p(render.bold("  Coverage"))
+    for line in coverage_statement(r):
+        p(f"    {line}")
+    p(render.dim(f"    {RENAMES_CAVEAT}"))
+    p()
+
+    if r.refusal == "no_rationale_recorded":
+        p(render.bold("  No Decision — and that is a result, not a failure"))
+        for line in _wrap(REFUSALS[r.refusal]):
+            p(f"    {line}")
+        p()
+
+    heading = None
+    for i, g in enumerate(r.groups, 1):
+        if g.attribution != heading:
+            heading = g.attribution
+            p(render.bold(f"  {_ATTRIBUTION_HEADING[heading]}"))
+            p()
+        rep = g.representative
+        others = [t for t in g.touches if t is not rep]
+        title = g.answer.paths[0].ref(g.decision_id).title if g.answer.paths else None
+        p(render.bold(f"  [{i}] decision  {render.one_line(title)[:72]}"))
+        p(render.dim("      answered from    ") + _short(rep))
+        for t in others:
+            how = _ALSO.get(t.decisions[g.decision_id], "")
+            p(render.dim("      also touched by  ") + _short(t) + (render.dim(how) if how else ""))
+        p()
+        annotations, statuses, links, bodies, reviewers = query_module._decision_facts(conn, g.answer)
+        render.render(g.answer, annotations=annotations, statuses=statuses, links=links,
+                      bodies=bodies, reviewers=reviewers, verbose=verbose, out=out,
+                      conflicts=conflicts.detect(conn, g.answer))
+
+    without = [t for t in r.touches if t.best is None]
+    if without:
+        p(render.bold(f"  {render.plural(len(without), 'commit')} touched it with no Decision: "
+                      "no rationale recorded"))
+        if list_all:
+            for t in without:
+                p(f"    {_short(t)}")
+        else:
+            p(render.dim("    `--all` lists them."))
+        p()
+
+
+def _wrap(text: str, width: int = 88) -> list[str]:
+    import textwrap
+
+    return textwrap.wrap(text, width)

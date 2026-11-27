@@ -409,10 +409,10 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
     # not addressable by design.
     NOT_ADDRESSABLE = {"decision"}
 
-    # Printed by nothing yet. A `file` (#148) is reached by no walk, context pack or report, and an
-    # untyped query never starts from one (retrieval excludes it on purpose). #150 makes files
-    # askable about: it must remove this entry, add a shape, and make the rendered form resolve.
-    NOT_PRINTED_UNTIL_150 = {"file"}
+    # A `file` (#148) is printed by `dg query --path` (#150) as its path, and that is what
+    # resolves it: typed back into `--path`. Untyped retrieval still never starts from one, on
+    # purpose, so its round trip goes through `path_query.resolve`, not `find_candidates`.
+    RESOLVED_BY_PATH = {"file"}
 
     def setUp(self) -> None:
         from decision_graph import db
@@ -435,12 +435,30 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
     def test_every_node_type_round_trips(self) -> None:
         from decision_graph import trace
 
-        types = [t for t in self.all_node_types()
-                 if t not in self.NOT_ADDRESSABLE and t not in self.NOT_PRINTED_UNTIL_150]
+        from decision_graph import path_query
+
+        types = [t for t in self.all_node_types() if t not in self.NOT_ADDRESSABLE]
         self.assertGreaterEqual(len(types), 8, "enum looks wrong")
 
         checked = 0
         for node_type in types:
+            if node_type in self.RESOLVED_BY_PATH:
+                path = f"fixture/dir {id(self)}/zzqq.py"
+                node_id = self.conn.execute(
+                    "INSERT INTO node (node_type, external_id, title) VALUES ('file', %s, %s) "
+                    "RETURNING id", (path, path)).fetchone()["id"]
+                self.conn.execute("INSERT INTO file (node_id, path) VALUES (%s, %s)",
+                                  (node_id, path))
+                with self.subTest(node_type=node_type, rendered=path):
+                    _, match, _, rows = path_query.resolve(self.conn, path)
+                    self.assertEqual(match, "file")
+                    self.assertIn(node_id, [r["node_id"] for r in rows])
+                    self.assertFalse(
+                        [c for c in retrieval.find_candidates(self.conn, path, limit=10)
+                         if c.node_id == node_id],
+                        "an untyped query started from a file")
+                checked += 1
+                continue
             shape = self.SHAPES.get(node_type)
             # A type with no shape here is a type someone added without teaching this test
             # about it, which is the omission the whole class exists to catch.

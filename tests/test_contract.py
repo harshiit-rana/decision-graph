@@ -320,6 +320,12 @@ V1_FIELDS = frozenset({
     "crosses_thread", "scope", "step_index", "from_thread", "to_thread",
     # Added within v1 by #130: an opt-in path cap, with the omitted paths counted.
     "truncated", "paths_returned",
+    # Added within v1 by #150 (kind "path"): a file or directory as the start.
+    "path", "files", "file_coverage", "commits_touching", "with_decision",
+    "only_through_other_thread", "only_inferred", "without_decision", "graph_commits",
+    "commits_files_not_in_clone", "commits_files_not_read", "last_file_pass_at",
+    "last_file_pass_outcome", "statement", "decision_node_id", "attribution", "newest_touch_at",
+    "commits", "result", "committed_at", "changes", "file_node_id", "change", "count", "listed",
 })
 
 

@@ -397,6 +397,18 @@ def _run_query(mode: str):
     return go
 
 
+def _run_path(_ns: argparse.Namespace) -> None:
+    from .cli import cmd_query
+
+    path = _ask("which file or directory? (as in the repository, e.g. src/flask/app.py)")
+    if not path:
+        # There is no list to browse here as there is for Decisions: the graph knows files only
+        # through the commits that touched them, and printing every path would be noise.
+        print(yellow("  no path given; `dg status` shows how many files the history holds"))
+        return
+    cmd_query(argparse.Namespace(text=None), ["--path", path])
+
+
 def _run_browse(_ns: argparse.Namespace) -> None:
     text = _pick_decision()
     if text:
@@ -427,6 +439,7 @@ ACTIONS = [
     Action("1", "Browse decisions", "see what was found, then drill into one", _run_browse),
     Action("2", "Ask why", "why did a change happen?", _run_query("why")),
     Action("3", "Trace impact", "what does a change affect, downstream?", _run_query("impact")),
+    Action("f", "Why is this file so", "the decisions behind the commits that touched a file", _run_path),
     Action("4", "Natural Language Q&A", "ask in plain English (requires an Nvidia API key)", _run_ask),
     Action("5", "Report to HTML", "every decision and its evidence, as a page", _run_report),
     Action("6", "Repository status", "counts, cursors, decisions", lambda ns: cmd_status(ns)),
