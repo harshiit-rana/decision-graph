@@ -18,6 +18,8 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from psycopg import sql
+
 from decision_graph import migrate, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,6 +160,37 @@ class RoundTripTest(unittest.TestCase):
             snapshot.import_(dst, self.file, directory=MIGRATIONS)
         src.close()
         dst.close()
+
+    def test_a_restore_survives_its_connection(self) -> None:
+        # The check above reads the restored rows on the importing connection. Until 2026-11-27
+        # those rows were never committed: the import's block was a savepoint, and closing the
+        # connection threw the whole restore away while the command reported success.
+        src_name, dst_name = "dg_snapshot_persist_src", "dg_snapshot_persist_dst"
+        for name in (src_name, dst_name):
+            self.admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+            self.admin.execute(f"CREATE DATABASE {name}")
+        self.addCleanup(lambda: [self.admin.execute(f"DROP DATABASE IF EXISTS {n} WITH (FORCE)")
+                                 for n in (src_name, dst_name)])
+        src = self.db.connect(_dsn_for(src_name))
+        migrate.apply_all(src, MIGRATIONS)
+        self._seed(src)
+        manifest = snapshot.export(src, self.file, project_dir=ROOT)
+        src.close()
+
+        dst = self.db.connect(_dsn_for(dst_name))
+        snapshot.import_(dst, self.file, directory=MIGRATIONS)
+        dst.close()  # what the command does next
+
+        fresh = self.db.connect(_dsn_for(dst_name))
+        try:
+            for table, meta in manifest["tables"].items():
+                with self.subTest(table=table):
+                    got = fresh.execute(sql.SQL("SELECT count(*) AS n FROM {}").format(
+                        sql.Identifier(table))).fetchone()["n"]
+                    self.assertEqual(got, meta["rows"])
+            self.assertGreater(sum(m["rows"] for m in manifest["tables"].values()), 0)
+        finally:
+            fresh.close()
 
     def test_the_archive_holds_a_manifest_and_one_file_per_table(self) -> None:
         src = self.db.connect(_dsn_for(self.SRC))

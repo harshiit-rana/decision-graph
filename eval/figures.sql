@@ -130,7 +130,7 @@ FROM issue i
 JOIN node n ON n.id = i.node_id
 WHERE n.repo_node_id = :repo
 GROUP BY 1, 2
-ORDER BY 3 DESC;
+ORDER BY 3 DESC, 1, 2;   -- ties broken by name, so a restored copy prints byte-identically
 
 \echo
 \echo == The reference queue (issues #3, #61) ==

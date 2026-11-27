@@ -210,6 +210,12 @@ def import_(conn, path: Path, *, directory: Path | None = None) -> dict:
     if missing:
         raise SnapshotError(f"the replayed schema lacks tables: {', '.join(missing)}")
 
+    # End the implicit transaction `_tables` just opened. With one open, psycopg makes the block
+    # below a SAVEPOINT: leaving it commits nothing, the verification passes on rows only this
+    # connection can see, and closing the connection rolls every row back. That is what happened
+    # until 2026-11-27: `dg snapshot import` printed "every table's rows match the manifest" and
+    # left an empty database. CI's round trip runs on an empty graph, so it couldn't tell.
+    conn.commit()
     with zipfile.ZipFile(path) as z, conn.transaction():
         conn.execute("SET LOCAL session_replication_role = replica")
         conn.execute(sql.SQL("TRUNCATE {} CASCADE").format(
