@@ -446,7 +446,11 @@ def finish_from_db(conn, doc: dict, quotes: str = "all", *, request: dict | None
     from . import coverage
 
     finish(doc, read_associations(conn, node_ids_in(doc)), quotes)
-    starts = [r["start"]["node_id"] for r in doc.get("results", [])]
+    from . import evidence_changes  # #180: cited text the repository edited after ingestion
+
+    evidence_changes.label(doc, evidence_changes.body_changes(
+        conn, {o["node_id"] for o in _objects(doc) if isinstance(o.get("node_id"), int)}))
+    starts =[r["start"]["node_id"] for r in doc.get("results", [])]
     if not starts and isinstance(doc.get("start"), dict):  # a context pack
         starts = [doc["start"]["node_id"]]
     doc["coverage"] = coverage.compute(conn, start_node_ids=starts)

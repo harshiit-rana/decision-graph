@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from . import conflicts, contract, coverage, reasoning, render, trace
+from . import conflicts, contract, coverage, evidence_changes, reasoning, render, trace
 from .reasoning import Answer, Mode
 from .retrieval import Candidate
 
@@ -164,6 +164,7 @@ class Result:
     renames: list["Rename"] = field(default_factory=list)
     renamed_files: dict[int, dict[str, Any]] = field(default_factory=dict)  # node id -> file row
     rename_chain_cut: bool = False
+    at_head: dict[str, Any] | None = None  # evidence_changes.head_check (#180)
 
     def count(self, kind: str | None) -> int:
         return sum(1 for t in self.touches if t.best == kind)
@@ -426,8 +427,38 @@ def query(conn, text: str, *, repo_node_id: int | None = None,
     touches = touching_commits(conn, [f["node_id"] for f in files], windows)
     groups = attribute(conn, touches, max_depth=max_depth, max_paths=max_paths)
     refusal = None if groups else "no_rationale_recorded"
+    at_head = check_head(conn, repo_node_id, files, renames, renamed_files)
     return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal,
-                  renames, renamed_files, cut)
+                  renames, renamed_files, cut, at_head)
+
+
+def check_head(conn, repo_node_id, files, renames, renamed_files) -> dict[str, Any]:
+    """Is each matched file still at the clone's HEAD, and if not, did it move (#180)? A later
+    name comes only from a recorded rename, followed forward hop by hop, nearest first."""
+    from . import evidence_changes, gitclone
+
+    row = conn.execute("SELECT external_id FROM node WHERE id = %s AND node_type = 'repository'",
+                       (repo_node_id,)).fetchone() if repo_node_id is not None else None
+    name = (row["external_id"] if row else "") or ""
+    if name.count("/") != 1:
+        return {"checked": False, "reason": "no_clone",
+                "detail": "No single repository is named, so paths at HEAD were not checked."}
+    owner, repo = name.split("/")
+    paths = {f["node_id"]: f["path"] for f in files} | {k: v["path"] for k, v in renamed_files.items()}
+    forward = {x.old_id: x.new_id for x in renames if x.direction == "later"}
+    later: dict[str, list[str]] = {}
+    for f in files:
+        chain, cur, seen = [], f["node_id"], {f["node_id"]}
+        while cur in forward and forward[cur] not in seen:
+            cur = forward[cur]
+            seen.add(cur)
+            chain.append(paths[cur])
+        later[f["path"]] = list(reversed(chain))  # the newest name first
+    try:
+        base = gitclone.clone_path(gitclone.default_clone_dir(), owner, repo)
+    except gitclone.CloneError as exc:
+        return {"checked": False, "reason": "no_clone", "detail": str(exc)}
+    return evidence_changes.head_check(base, [f["path"] for f in files], later)
 
 
 # ---------------------------------------------------------------------------
@@ -541,6 +572,7 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
         "repository_text_fields": list(contract.REPOSITORY_TEXT_FIELDS),
         "files": [_file_doc(f) for f in r.files],
         "renames": [_rename_doc(r, x) for x in r.renames],
+        "at_head": None if r.at_head is None else evidence_changes.head_doc(r.at_head),
         "found": bool(r.groups),
         "file_coverage": {
             **coverage_counts(r),
@@ -593,6 +625,26 @@ def _short(t: Touch) -> str:
     return f"{trace.ref('commit', t.sha)}  {render.dim(when)}  {render.one_line(t.title)[:56]}"
 
 
+def head_lines(check: dict[str, Any] | None, limit: int = 10) -> list[str]:
+    """#180: what the clone's HEAD says about the matched paths. Flagged, never rewritten."""
+    if check is None:
+        return []
+    if not check.get("checked"):
+        return [render.dim(f"  at HEAD    not checked: {check['detail']}")]
+    where = f"clone at {check['head'][:7]}, {check['head_committed_at'][:10]}"
+    changed = [s for s in check["files"] if s.status != "present"]
+    if not changed:
+        return [render.dim(f"  at HEAD    still there  ({where})")]
+    out = []
+    for s in changed[:limit]:
+        what = (f"moved to {render.one_line(s.moved_to)}" if s.moved_to
+                else "no longer exists (deleted, or renamed with edits)")
+        out.append(render.bold(f"  ! at HEAD  {render.one_line(s.path)} {what}") + render.dim(f"  ({where})"))
+    if len(changed) > limit:
+        out.append(render.dim(f"  ! at HEAD  {len(changed) - limit} more paths changed (see --format json)"))
+    return out
+
+
 def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=None) -> None:
     from . import query as query_module
 
@@ -624,6 +676,8 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
         when = f"{x.renamed_at:%Y-%m-%d}"
         p(f"  renamed    {render.one_line(paths[x.old_id])} → {render.one_line(paths[x.new_id])}  "
           + render.dim(f"{when}  {trace.ref('commit', x.sha)}  ({RENAME_LABEL})"))
+    for line in head_lines(r.at_head):
+        p(line)
     p()
     p(render.bold("  Coverage"))
     for line in coverage_statement(r):

@@ -100,6 +100,10 @@
         "suppressed": {
           "type": "boolean",
           "description": "Present and true when `--quotes maintainers` removed this object's text."
+        },
+        "evidence_changed": {
+          "$ref": "#/$defs/evidence_changed",
+          "description": "Optional within v1 (added by #180): present only when the body changed."
         }
       }
     },
@@ -176,6 +180,10 @@
         "suppressed": {
           "type": "boolean",
           "description": "Present and true when `--quotes maintainers` removed this object's text."
+        },
+        "evidence_changed": {
+          "$ref": "#/$defs/evidence_changed",
+          "description": "Optional within v1 (added by #180): present only when the body changed."
         }
       }
     },
@@ -850,6 +858,10 @@
         "suppressed": {
           "type": "boolean",
           "description": "Present and true when `--quotes maintainers` removed this object's text."
+        },
+        "evidence_changed": {
+          "$ref": "#/$defs/evidence_changed",
+          "description": "Optional within v1 (added by #180): present only when the body changed."
         }
       }
     },
@@ -1754,6 +1766,10 @@
             null
           ],
           "description": "The best way this commit's own Why answer reaches a Decision, or null when it reaches none."
+        },
+        "evidence_changed": {
+          "$ref": "#/$defs/evidence_changed",
+          "description": "Optional within v1 (added by #180): present only when the body changed."
         }
       },
       "description": "A commit that touched the path: a node, with when and how (#150)."
@@ -2079,6 +2095,17 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        },
+        "at_head": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/at_head"
+            }
+          ],
+          "description": "Optional within v1 (added by #180)."
         }
       }
     },
@@ -2383,6 +2410,137 @@
           "description": "Fixed system text: the rule applied."
         }
       }
+    },
+    "evidence_changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "#180: the repository edited this artifact's body after TraceMind first read it. The replaced text is kept (body_revision). Says it changed, not what changed.",
+      "required": [
+        "flag",
+        "revisions",
+        "first_noticed_at",
+        "last_noticed_at",
+        "last_edited_at",
+        "caveat"
+      ],
+      "properties": {
+        "flag": {
+          "enum": [
+            "changed_since_ingestion"
+          ]
+        },
+        "revisions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "first_noticed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "last_noticed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "last_edited_at": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/timestamp"
+            }
+          ]
+        },
+        "caveat": {
+          "type": "string"
+        }
+      }
+    },
+    "at_head": {
+      "description": "#180: the matched paths at TraceMind's clone HEAD (default branch as of the last ingest). Flagged, never rewritten.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "reason",
+            "detail"
+          ],
+          "properties": {
+            "checked": {
+              "const": false
+            },
+            "reason": {
+              "enum": [
+                "no_clone",
+                "clone_unreadable"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "head",
+            "head_committed_at",
+            "present",
+            "changed",
+            "caveat"
+          ],
+          "properties": {
+            "checked": {
+              "const": true
+            },
+            "head": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "head_committed_at": {
+              "type": "string"
+            },
+            "present": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "changed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "flag",
+                  "moved_to"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "flag": {
+                    "enum": [
+                      "path_moved",
+                      "path_deleted"
+                    ]
+                  },
+                  "moved_to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "caveat": {
+              "type": "string"
+            }
+          }
+        }
+      ]
     }
   }
 }

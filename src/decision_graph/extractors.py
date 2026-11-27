@@ -247,6 +247,13 @@ def extract_issue_or_pr(ctx: Context, payload: dict[str, Any]) -> int:
             observed_at=parse_ts(payload.get("created_at")),
         )
 
+    # Keep the text an edit replaced (#180): edges were extracted from it, and an answer citing
+    # this artifact should say the text changed. Never on first sight, and never without a change.
+    if old_body is not None and old_body != (body or ""):
+        from . import evidence_changes
+
+        evidence_changes.record(ctx.conn, node_id, old_body, body, updated)
+
     _link_body_refs(
         ctx, node_id, body, source_ref=payload.get("html_url"), observed_at=updated,
         source_type="pr_body",

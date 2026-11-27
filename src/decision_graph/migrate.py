@@ -94,6 +94,7 @@ SENTINELS: dict[str, str] = {
     "0022": "to_regclass('public.file_rename') IS NOT NULL",
     "0023": """EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_name = 'issue' AND column_name = 'closed_by')""",
+    "0024": "to_regclass('public.body_revision') IS NOT NULL",
 }
 
 

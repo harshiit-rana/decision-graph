@@ -1,6 +1,7 @@
 Why does this path look the way it does?   'src'
 
   directory  src/  4 files under it in the history
+  at HEAD    not checked: TraceMind has no clone of this repository here, so paths at HEAD were not checked.
 
   Coverage
     1 of 4 commits that touched this directory in the window belong to a Decision.

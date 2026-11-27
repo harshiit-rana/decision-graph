@@ -332,6 +332,9 @@ V1_FIELDS = frozenset({
     "line", "file", "commit_sha", "original_file", "original_line", "checkout_head", "ignore_revs_file",
     # Added within v1 by #155: who closed an artifact, and their standing by a fixed rule.
     "closed_by", "login", "standing", "rule",
+    # Added within v1 by #180: evidence that changed after ingestion, flagged, never rewritten.
+    "evidence_changed", "flag", "revisions", "first_noticed_at", "last_noticed_at", "last_edited_at",
+    "at_head", "checked", "head", "head_committed_at", "present", "changed", "moved_to",
 })
 
 

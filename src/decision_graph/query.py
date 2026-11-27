@@ -65,6 +65,25 @@ def render_answer(
     )
 
 
+def _print_changed_evidence(conn, answer: Answer, start_node_id: int, out=None) -> None:
+    """#180: name each cited artifact whose body the repository edited after ingestion."""
+    from . import evidence_changes
+
+    ids = {start_node_id} | {nid for path in answer.paths for nid in path.node_ids}
+    changes = evidence_changes.body_changes(conn, ids)
+    if not changes:
+        return
+    refs = {r["id"]: trace.ref(r["node_type"], r["external_id"]) for r in conn.execute(
+        "SELECT id, node_type::text AS node_type, external_id FROM node WHERE id = ANY(%s)",
+        (sorted(changes),)).fetchall()}
+    out = out or sys.stdout
+    print(render.bold("  ! Changed since ingestion"), file=out)
+    for line in evidence_changes.text_lines(changes, refs):
+        print(f"    {line}", file=out)
+    print(render.dim("    " + evidence_changes.BODY_CAVEAT), file=out)
+    print(file=out)
+
+
 def _decision_facts(
     conn, answer: Answer
 ) -> tuple[dict[int, str], dict[int, str], dict[str, str], dict[int, str],
@@ -443,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
             bodies=bodies, reviewers=reviewers, as_of=as_of, closure=closure,
             verbose=args.verbose, conflicts=conflicts.detect(conn, answer),
         )
+        _print_changed_evidence(conn, answer, c.node_id)
         if not answer.found:
             # A refusal can be misread as "nothing happened" when the evidence was outside what
             # was ingested, so say what the window covered (#174).

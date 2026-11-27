@@ -366,6 +366,29 @@ that end at it. The path is repository text, so in the JSON it sits only in `tit
 `dg context --path P` returns the same document with the context pack's budget applied, and the
 menu's `f` entry asks for a path.
 
+### Evidence that changed after it was read (#180)
+
+The history an answer cites can change after ingestion, and TraceMind flags that without
+rewriting anything.
+- **An edited body.** When a re-read issue or pull request has a different body, the replaced
+  text is kept in `body_revision` (migration 0024) with both sha256 hashes, GitHub's
+  `updated_at` and the date it was noticed. #121 already ends the edges the edit took away.
+  - An answer citing that artifact says so: `dg query` prints "! Changed since ingestion" with
+    one line per artifact. In JSON, the node carries `evidence_changed: {flag:
+    "changed_since_ingestion", revisions, first_noticed_at, last_noticed_at, last_edited_at}`.
+  - It says the text changed, not what changed or whether the evidence still holds.
+  - Edits made before migration 0024 weren't kept and can't be recovered, so they aren't flagged.
+- **A path that isn't at HEAD any more.** `--path` checks each matched file against TraceMind's
+  own clone at its HEAD. That is the default branch as of the last ingest, named by commit and
+  date, not the live repository.
+  - A missing file is followed forward through recorded renames: `path_moved` gives the newest
+    name that exists; otherwise it's `path_deleted`. Deleted also covers a rename with edits,
+    which git records as a delete and an add.
+  - With no clone, the answer says "not checked" (`at_head.checked: false`), never a guess.
+  - On urllib3, `changelog/3719.removal.rst` was renamed twice and later consumed by the
+    changelog tool, so it reads `path_deleted`. `src/urllib3/connection.py` is still there. Of
+    the 66 files ever under `src/urllib3/`, 35 are at HEAD.
+
 ### Why is this line like this? (`--path FILE:LINE`)
 
 ```

@@ -22,6 +22,11 @@
     }
   ],
   "renames": [],
+  "at_head": {
+    "checked": false,
+    "reason": "no_clone",
+    "detail": "TraceMind has no clone of this repository here, so paths at HEAD were not checked."
+  },
   "found": true,
   "file_coverage": {
     "commits_touching": 4,
