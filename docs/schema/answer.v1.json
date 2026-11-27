@@ -1782,6 +1782,7 @@
         "match",
         "repository_text_fields",
         "files",
+        "renames",
         "found",
         "file_coverage",
         "decisions",
@@ -1835,6 +1836,13 @@
           },
           "description": "The file nodes matched. The path is in `title` only: it is repository text, so `external_id` is null and `ref` is `file`."
         },
+        "renames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path_rename"
+          },
+          "description": "Renames followed from the matched files (#149), earlier paths first, then later ones, nearest hop first. Only identical-content renames are recorded."
+        },
         "found": {
           "type": "boolean"
         },
@@ -1852,7 +1860,8 @@
             "commits_files_not_read",
             "last_file_pass_at",
             "last_file_pass_outcome",
-            "statement"
+            "statement",
+            "renames_followed"
           ],
           "properties": {
             "commits_touching": {
@@ -1909,6 +1918,11 @@
                 "type": "string"
               },
               "description": "The coverage line as fixed sentences with numbers. No repository text."
+            },
+            "renames_followed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rename hops followed; the commits under those paths are counted in commits_touching."
             }
           }
         },
@@ -2061,12 +2075,69 @@
             "commits_without_decision",
             "decision_only_through_other_thread",
             "inferred_only",
-            "renames_not_followed"
+            "renames_exact_only",
+            "rename_chain_cut"
           ]
         },
         "detail": {
           "type": "string",
           "description": "Fixed system text for the code."
+        }
+      }
+    },
+    "path_rename": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One rename (#149): `new_file` was `old_file` until `commit`. Git's record that the same content (identical blob) was deleted at one path and added at the other in one commit, not an author's statement.",
+      "required": [
+        "edge_id",
+        "direction",
+        "hop",
+        "renamed_at",
+        "evidence_tier",
+        "extractor",
+        "label",
+        "old_file",
+        "new_file",
+        "commit"
+      ],
+      "properties": {
+        "edge_id": {
+          "type": "integer",
+          "description": "The `renamed_from` edge (new -> old)."
+        },
+        "direction": {
+          "enum": [
+            "earlier",
+            "later"
+          ],
+          "description": "Whether this hop went back from the matched path to one it had before, or forward to one it had after."
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "renamed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "evidence_tier": {
+          "const": "explicit"
+        },
+        "extractor": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "Fixed system text."
+        },
+        "old_file": {
+          "$ref": "#/$defs/node"
+        },
+        "new_file": {
+          "$ref": "#/$defs/node"
+        },
+        "commit": {
+          "$ref": "#/$defs/node"
         }
       }
     }

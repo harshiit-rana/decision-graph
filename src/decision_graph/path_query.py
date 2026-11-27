@@ -19,7 +19,15 @@ What it can't see is said, not guessed:
   (`file_history_not_ingested`), never "no commit touched this path";
 - commits whose changed files aren't known (not in the clone, or not read yet) are counted on
   every answer, because they can be missing from it;
-- renames aren't followed (#149), so history before a rename is under the old path.
+- renames are followed only where git recorded identical content at the new path (#149, files.py);
+  a file moved and edited in one commit stays a delete plus an add.
+
+Following renames (`follow_renames`): from each matched file, back through `renamed_from` to the
+paths it had before, and forward to the paths it had after, at most MAX_RENAME_HOPS each way. Each
+hop keeps its direction and moves strictly back (or forward) in time, and an earlier path only
+contributes the commits made up to the rename (a later one, from the rename on). So a path that
+was renamed away and later reused for something else doesn't pull in the newcomer's history, and
+a cycle (A -> B -> A) ends instead of looping.
 
 Paths are repository text. They're matched as data (equality and `starts_with`, never LIKE, a
 glob or a shell), they sit only in `title` fields in the JSON, and the text output prints them
@@ -49,8 +57,8 @@ REFUSALS = {
     ),
     "path_not_in_history": (
         "No commit in the ingested window touched this path, as the local clone records it. "
-        "Paths are matched exactly, or as a directory prefix. A file renamed in the window is "
-        "under its new name only (#149), and work older than the window isn't ingested."
+        "Paths are matched exactly, or as a directory prefix. A file moved and edited in one "
+        "commit is under its new name only (#149), and work older than the window isn't ingested."
     ),
     "no_rationale_recorded": (
         "Commits touched this path, but none of them reaches a Decision: nothing in the ingested "
@@ -59,9 +67,12 @@ REFUSALS = {
     ),
 }
 RENAMES_CAVEAT = (
-    "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's "
-    "history before a rename is under its old path."
+    "Renames are followed only where git recorded identical content at the new path in one "
+    "commit (#149). A file moved and edited in the same commit is a delete plus an add, so its "
+    "history before that is under the old path."
 )
+RENAME_LABEL = "git recorded identical content"
+MAX_RENAME_HOPS = 10
 ATTRIBUTION_CAVEAT = (
     "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its "
     "own and names an issue or pull request in its message counts as that thread's."
@@ -78,7 +89,9 @@ GAPS = {
     "decision_only_through_other_thread": "Some commits reach a Decision only through another "
     "thread: that thread's reason, not theirs.",
     "inferred_only": "Some commits reach a Decision only by inferred edges: a lead, not a record.",
-    "renames_not_followed": RENAMES_CAVEAT,
+    "renames_exact_only": RENAMES_CAVEAT,
+    "rename_chain_cut": f"A chain of renames is longer than {MAX_RENAME_HOPS} hops; the paths "
+    "beyond that are not included.",
 }
 
 
@@ -120,6 +133,23 @@ class Group:
         return self.representative.committed_at
 
 
+@dataclass(frozen=True)
+class Rename:
+    """One hop: `new` was `old` until the commit that renamed it."""
+
+    edge_id: int
+    old_id: int
+    new_id: int
+    commit_id: int
+    sha: str
+    url: str | None
+    renamed_at: datetime
+    direction: str  # earlier | later: which way from the matched path this hop went
+    hop: int
+    tier: str
+    extractor: str
+
+
 @dataclass
 class Result:
     query: str
@@ -131,6 +161,9 @@ class Result:
     touches: list[Touch]
     groups: list[Group]
     refusal: str | None
+    renames: list["Rename"] = field(default_factory=list)
+    renamed_files: dict[int, dict[str, Any]] = field(default_factory=dict)  # node id -> file row
+    rename_chain_cut: bool = False
 
     def count(self, kind: str | None) -> int:
         return sum(1 for t in self.touches if t.best == kind)
@@ -231,8 +264,80 @@ def file_history(conn, repo_node_id: int | None) -> dict[str, Any]:
             "ever_succeeded": bool(ok), **{k: counts[k] for k in empty if k in counts}}
 
 
-def touching_commits(conn, file_ids: list[int]) -> list[Touch]:
-    """Commits whose current `modifies` edges reach these files, newest first."""
+_HOP_SQL = {
+    # From X back to the path it had before: X renamed_from Y, renamed before `bound`.
+    "earlier": """
+        SELECT e.id AS edge_id, e.dst_node_id AS other, e.evidence_tier::text AS tier, e.extractor,
+               fr.commit_node_id, c.sha, n.url, fr.renamed_at
+          FROM edge e JOIN file_rename fr ON fr.edge_id = e.id
+          JOIN commit c ON c.node_id = fr.commit_node_id JOIN node n ON n.id = c.node_id
+         WHERE e.edge_type = 'renamed_from' AND e.src_node_id = %(x)s
+           AND e.valid_to IS NULL AND e.retracted_at IS NULL
+           AND (%(bound)s::timestamptz IS NULL OR fr.renamed_at < %(bound)s)
+         ORDER BY e.id, fr.renamed_at DESC, fr.commit_node_id""",
+    # From X forward to the path it had after: Z renamed_from X, renamed after `bound`.
+    "later": """
+        SELECT e.id AS edge_id, e.src_node_id AS other, e.evidence_tier::text AS tier, e.extractor,
+               fr.commit_node_id, c.sha, n.url, fr.renamed_at
+          FROM edge e JOIN file_rename fr ON fr.edge_id = e.id
+          JOIN commit c ON c.node_id = fr.commit_node_id JOIN node n ON n.id = c.node_id
+         WHERE e.edge_type = 'renamed_from' AND e.dst_node_id = %(x)s
+           AND e.valid_to IS NULL AND e.retracted_at IS NULL
+           AND (%(bound)s::timestamptz IS NULL OR fr.renamed_at > %(bound)s)
+         ORDER BY e.id, fr.renamed_at ASC, fr.commit_node_id""",
+}
+
+
+def follow_renames(conn, start_ids: list[int]):
+    """(renames, windows, cut). `windows` maps each file reached through a rename to the time
+    spans whose commits count for it: up to the rename for an earlier path, from it for a later one.
+
+    Bounded three ways: MAX_RENAME_HOPS per direction, a direction that never turns round, and
+    time that must move strictly on at every hop. Any of them alone ends a cycle.
+    """
+    if not start_ids or conn.execute(
+            "SELECT to_regclass('public.file_rename') IS NULL AS missing").fetchone()["missing"]:
+        return [], {}, False
+    starts = set(start_ids)
+    renames: list[Rename] = []
+    windows: dict[int, list[tuple[datetime | None, datetime | None]]] = {}
+    seen: set[tuple[int, str]] = set()
+    cut = False
+    frontier = [(fid, d, None, 0) for fid in start_ids for d in ("earlier", "later")]
+    while frontier:
+        fid, direction, bound, hop = frontier.pop(0)
+        rows = conn.execute(_HOP_SQL[direction], {"x": fid, "bound": bound}).fetchall()
+        first: dict[int, dict] = {}
+        for row in rows:  # the nearest sighting of each edge in this direction
+            first.setdefault(row["edge_id"], row)
+        for row in first.values():
+            if row["other"] in starts or (row["edge_id"], direction) in seen:
+                continue
+            if hop >= MAX_RENAME_HOPS:
+                cut = True
+                continue
+            seen.add((row["edge_id"], direction))
+            t = row["renamed_at"]
+            old, new = (row["other"], fid) if direction == "earlier" else (fid, row["other"])
+            renames.append(Rename(row["edge_id"], old, new, row["commit_node_id"], row["sha"],
+                                  row["url"], t, direction, hop + 1, row["tier"], row["extractor"]))
+            windows.setdefault(row["other"], []).append((None, t) if direction == "earlier" else (t, None))
+            frontier.append((row["other"], direction, t, hop + 1))
+    renames.sort(key=lambda r: (r.direction != "earlier", r.hop, r.renamed_at, r.edge_id))
+    return renames, windows, cut
+
+
+def _in_windows(t: datetime | None, spans) -> bool:
+    return t is not None and any((lo is None or t >= lo) and (hi is None or t <= hi) for lo, hi in spans)
+
+
+def touching_commits(conn, file_ids: list[int],
+                     windows: dict[int, list[tuple[datetime | None, datetime | None]]] | None = None
+                     ) -> list[Touch]:
+    """Commits whose current `modifies` edges reach these files, newest first. A file in
+    `windows` (reached through a rename) counts only for commits inside its spans."""
+    windows = windows or {}
+    file_ids = list(file_ids) + [f for f in windows if f not in file_ids]
     if not file_ids:
         return []
     rows = conn.execute(
@@ -250,8 +355,13 @@ def touching_commits(conn, file_ids: list[int]) -> list[Touch]:
          GROUP BY n.id, c.sha, n.title, n.url, c.committed_at
          ORDER BY c.committed_at DESC NULLS LAST, n.id DESC
         """, (file_ids,)).fetchall()
-    return [Touch(r["id"], r["sha"], r["title"], r["url"], r["committed_at"],
-                  list(zip(r["file_ids"], r["changes"], r["edge_ids"]))) for r in rows]
+    touches = []
+    for r in rows:
+        changes = [c for c in zip(r["file_ids"], r["changes"], r["edge_ids"])
+                   if c[0] not in windows or _in_windows(r["committed_at"], windows[c[0]])]
+        if changes:
+            touches.append(Touch(r["id"], r["sha"], r["title"], r["url"], r["committed_at"], changes))
+    return touches
 
 
 # ---------------------------------------------------------------------------
@@ -307,10 +417,17 @@ def query(conn, text: str, *, repo_node_id: int | None = None,
         unknown = not history["ever_succeeded"] or history["last_pass_outcome"] != "ok"
         refusal = "file_history_not_ingested" if unknown else "path_not_in_history"
         return Result(text, path, None, repo_node_id, [], history, [], [], refusal)
-    touches = touching_commits(conn, [f["node_id"] for f in files])
+    renames, windows, cut = follow_renames(conn, [f["node_id"] for f in files])
+    renamed_files = {}
+    if windows:
+        renamed_files = {r["node_id"]: dict(r) for r in conn.execute(
+            "SELECT n.id AS node_id, f.path, n.url FROM file f JOIN node n ON n.id = f.node_id "
+            "WHERE n.id = ANY(%s)", (list(windows),)).fetchall()}
+    touches = touching_commits(conn, [f["node_id"] for f in files], windows)
     groups = attribute(conn, touches, max_depth=max_depth, max_paths=max_paths)
     refusal = None if groups else "no_rationale_recorded"
-    return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal)
+    return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal,
+                  renames, renamed_files, cut)
 
 
 # ---------------------------------------------------------------------------
@@ -329,6 +446,7 @@ def coverage_counts(r: Result) -> dict[str, int]:
         "graph_commits": h["graph_commits"],
         "commits_files_not_in_clone": h["not_in_clone"],
         "commits_files_not_read": h["not_read"],
+        "renames_followed": len(r.renames),
     }
 
 
@@ -338,6 +456,9 @@ def coverage_statement(r: Result) -> list[str]:
     what = "this directory" if r.match == "directory" else "this file"
     lines = [f"{c['with_decision']} of {c['commits_touching']} commits that touched {what} in the "
              "window belong to a Decision."]
+    if r.renames:
+        lines.append(f"Counted with the commits under its {render.plural(len(r.renamed_files), 'other path')}, "
+                     f"through {render.plural(len(r.renames), 'rename')} git recorded with identical content.")
     if c["only_through_other_thread"] or c["only_inferred"]:
         lines.append(f"Not counted: {c['only_through_other_thread']} that reach one only through "
                      f"another thread, {c['only_inferred']} only by inferred edges.")
@@ -363,7 +484,9 @@ def gaps(r: Result) -> list[dict[str, str]]:
         codes.add("decision_only_through_other_thread")
     if r.count("inferred"):
         codes.add("inferred_only")
-    codes.add("renames_not_followed")
+    codes.add("renames_exact_only")
+    if r.rename_chain_cut:
+        codes.add("rename_chain_cut")
     return [{"code": k, "detail": v} for k, v in GAPS.items() if k in codes]
 
 
@@ -382,6 +505,15 @@ def _file_doc(f: dict[str, Any]) -> dict[str, Any]:
     # repository text, which the contract confines to `title` (rule 2).
     return {"node_id": f["node_id"], "type": "file", "external_id": None, "ref": "file",
             "url": f["url"], "title": f["path"]}
+
+
+def _rename_doc(r: Result, x: Rename) -> dict[str, Any]:
+    files = {f["node_id"]: f for f in r.files} | r.renamed_files
+    # `edge_id` is the renamed_from edge, so provenance lists it.
+    return {"edge_id": x.edge_id, "direction": x.direction, "hop": x.hop, "renamed_at": x.renamed_at,
+            "evidence_tier": x.tier, "extractor": x.extractor, "label": RENAME_LABEL,
+            "old_file": _file_doc(files[x.old_id]), "new_file": _file_doc(files[x.new_id]),
+            "commit": contract.node_doc(x.commit_id, "commit", x.sha, None, x.url)}
 
 
 def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
@@ -408,6 +540,7 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
         "match": r.match,
         "repository_text_fields": list(contract.REPOSITORY_TEXT_FIELDS),
         "files": [_file_doc(f) for f in r.files],
+        "renames": [_rename_doc(r, x) for x in r.renames],
         "found": bool(r.groups),
         "file_coverage": {
             **coverage_counts(r),
@@ -486,6 +619,11 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
     else:
         p(f"  directory  {render.bold(render.one_line(r.path) + '/')}  "
           f"{render.dim(render.plural(len(r.files), 'file') + ' under it in the history')}")
+    paths = {f["node_id"]: f["path"] for f in r.files} | {k: v["path"] for k, v in r.renamed_files.items()}
+    for x in r.renames:
+        when = f"{x.renamed_at:%Y-%m-%d}"
+        p(f"  renamed    {render.one_line(paths[x.old_id])} → {render.one_line(paths[x.new_id])}  "
+          + render.dim(f"{when}  {trace.ref('commit', x.sha)}  ({RENAME_LABEL})"))
     p()
     p(render.bold("  Coverage"))
     for line in coverage_statement(r):

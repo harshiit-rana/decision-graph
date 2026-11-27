@@ -59,7 +59,7 @@ WHERE n.repo_node_id = :repo;
 \echo
 \echo == Evidence tiers (5.4) ==
 \echo    a thread counts once however many corroborated edges it carries
-\echo    commit-to-file modifies edges (#148) are left out: no answer rests on them; see Files below
+\echo    file edges (modifies #148, renamed_from #149) are left out: no answer rests on them; see Files below
 
 SELECT e.evidence_tier::text                                     AS tier,
        count(*)                                                  AS edges,
@@ -69,7 +69,7 @@ JOIN node sn ON sn.id = e.src_node_id
 JOIN node dn ON dn.id = e.dst_node_id
 WHERE (COALESCE(sn.repo_node_id, sn.id) = :repo
        OR COALESCE(dn.repo_node_id, dn.id) = :repo)
-  AND e.edge_type <> 'modifies'
+  AND e.edge_type::text NOT IN ('modifies', 'renamed_from')
 GROUP BY 1
 ORDER BY 1;
 
@@ -79,6 +79,8 @@ ORDER BY 1;
 SELECT (SELECT count(*) FROM node WHERE repo_node_id = :repo AND node_type = 'file') AS file_nodes,
        (SELECT count(*) FROM edge e JOIN node s ON s.id = e.src_node_id
          WHERE s.repo_node_id = :repo AND e.edge_type = 'modifies')                  AS modifies_edges,
+       (SELECT count(*) FROM edge e JOIN node s ON s.id = e.src_node_id
+         WHERE s.repo_node_id = :repo AND e.edge_type::text = 'renamed_from')        AS renamed_from_edges,
        (SELECT count(*) FROM commit_files cf JOIN node n ON n.id = cf.commit_node_id
          WHERE n.repo_node_id = :repo AND cf.outcome = 'extracted')                  AS commits_read,
        (SELECT count(*) FROM commit_files cf JOIN node n ON n.id = cf.commit_node_id

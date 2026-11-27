@@ -26,8 +26,9 @@ class NoWalkReadsModifiesTest(unittest.TestCase):
 
     def test_neither_edge_set_lists_it(self) -> None:
         for mode, edges in reasoning.MODE_EDGES.items():
-            with self.subTest(mode=mode):
-                self.assertNotIn("modifies", edges)
+            for edge_type in ("modifies", "renamed_from"):  # renamed_from: #149, read by --path only
+                with self.subTest(mode=mode, edge_type=edge_type):
+                    self.assertNotIn(edge_type, edges)
 
 
 @unittest.skipUnless(DSN, "DATABASE_URL not set")
@@ -75,8 +76,9 @@ class FileSchemaTest(unittest.TestCase):
         with self.assertRaises(psycopg.errors.CheckViolation):
             self.conn.execute("INSERT INTO file_change (edge_id, change) VALUES (%s, 'added')", (other,))
 
-    def test_renamed_is_not_a_change_yet(self) -> None:
-        # Rename detection is #149's; until then a rename must not be claimable.
+    def test_renamed_is_never_a_change(self) -> None:
+        # A rename stays deleted + added here; #149 links the two files with a renamed_from edge
+        # instead, so a path's identity is never rewritten.
         commit = self.node("commit", "b" * 40)
         modifies = self.edge(commit, self.file("new.py"), "modifies")
         with self.assertRaises(psycopg.errors.CheckViolation):

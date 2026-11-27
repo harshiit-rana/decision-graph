@@ -849,6 +849,9 @@ def file_ingestion(conn) -> list[dict] | None:
                (SELECT count(*) FROM edge e JOIN node s ON s.id = e.src_node_id
                  WHERE s.repo_node_id = r.id AND e.edge_type = 'modifies'
                    AND e.valid_to IS NULL AND e.retracted_at IS NULL) AS changes,
+               (SELECT count(*) FROM edge e JOIN node s ON s.id = e.src_node_id
+                 WHERE s.repo_node_id = r.id AND e.edge_type::text = 'renamed_from'
+                   AND e.valid_to IS NULL AND e.retracted_at IS NULL) AS renames,
                (SELECT count(*) FROM node n WHERE n.repo_node_id = r.id AND n.node_type = 'commit') AS commits,
                (SELECT count(*) FROM commit_files cf JOIN node n ON n.id = cf.commit_node_id
                  WHERE n.repo_node_id = r.id AND cf.outcome = 'extracted') AS commits_read
@@ -881,6 +884,12 @@ def _file_lines(passes: list[dict]) -> list[str]:
         if p["not_in_clone"]:
             lines.append(dim("    a commit in the graph but not the clone is usually on a force-pushed or "
                              "deleted PR branch; it is retried every pass"))
+        # #149. .get(): a pass recorded before migration 0022 has no rename columns.
+        ambiguous = p.get("renames_ambiguous") or 0
+        renames = f"    renames: {p['renames']} followed (identical content only)"
+        if ambiguous:
+            renames += f"; {ambiguous} not linked because the same content was moved more than once"
+        lines.append(renames)
     return lines
 
 

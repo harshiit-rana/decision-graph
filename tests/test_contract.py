@@ -326,6 +326,8 @@ V1_FIELDS = frozenset({
     "commits_files_not_in_clone", "commits_files_not_read", "last_file_pass_at",
     "last_file_pass_outcome", "statement", "decision_node_id", "attribution", "newest_touch_at",
     "commits", "result", "committed_at", "changes", "file_node_id", "change", "count", "listed",
+    # Added within v1 by #149: renames followed from a path.
+    "renames", "renames_followed", "direction", "hop", "renamed_at", "old_file", "new_file", "commit",
 })
 
 

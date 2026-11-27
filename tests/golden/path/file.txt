@@ -6,7 +6,7 @@ Why does this path look the way it does?   'src/app.py'
     1 of 4 commits that touched this file in the window belong to a Decision.
     Not counted: 1 that reach one only through another thread, 1 only by inferred edges.
     Changed files unknown for 1 of the 5 commits in the graph (1 not in the clone, 0 not read yet), so the count above can be low.
-    Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.
+    Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path.
 
   Decisions behind the commits that touched it, newest first
 

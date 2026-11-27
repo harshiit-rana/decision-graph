@@ -10,6 +10,7 @@
     "body"
   ],
   "files": [],
+  "renames": [],
   "found": false,
   "file_coverage": {
     "commits_touching": 0,
@@ -20,6 +21,7 @@
     "graph_commits": 5,
     "commits_files_not_in_clone": 1,
     "commits_files_not_read": 0,
+    "renames_followed": 0,
     "last_file_pass_at": "2026-07-01T00:00:00+00:00",
     "last_file_pass_outcome": "ok",
     "statement": []
@@ -32,7 +34,7 @@
   },
   "refusal": {
     "kind": "path_not_in_history",
-    "message": "No commit in the ingested window touched this path, as the local clone records it. Paths are matched exactly, or as a directory prefix. A file renamed in the window is under its new name only (#149), and work older than the window isn't ingested."
+    "message": "No commit in the ingested window touched this path, as the local clone records it. Paths are matched exactly, or as a directory prefix. A file moved and edited in one commit is under its new name only (#149), and work older than the window isn't ingested."
   },
   "gaps": [
     {
@@ -44,12 +46,12 @@
       "detail": "For some commits in the graph the changed files aren't known (not in the clone, or not read yet), so they can be missing here."
     },
     {
-      "code": "renames_not_followed",
-      "detail": "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path."
+      "code": "renames_exact_only",
+      "detail": "Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path."
     }
   ],
   "caveats": [
-    "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.",
+    "Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path.",
     "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its own and names an issue or pull request in its message counts as that thread's."
   ],
   "quotes": {

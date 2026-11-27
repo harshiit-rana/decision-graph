@@ -95,14 +95,15 @@ SELECT
 # `modifies` (commit -> file, #148) is left out: it is explicit by construction and no walk or
 # Decision rule reads it, so no answer rests on it. On flask (dg_audit, 2026-11-27) it is 1,133
 # edges against 2,248 of every other type, so counting it would inflate the explicit row by about
-# half with file churn. dg status and eval/figures.sql count it separately.
+# half with file churn. dg status and eval/figures.sql count it separately. `renamed_from` (file ->
+# file, #149) is left out for the same reason. `::text`, so this runs on a database without 0021.
 TIERS_SQL = """
 SELECT e.evidence_tier::text AS tier, count(*) AS edges
 FROM edge e
 JOIN node s ON s.id = e.src_node_id
 JOIN node d ON d.id = e.dst_node_id
 WHERE (s.repo_node_id = %(repo)s OR d.repo_node_id = %(repo)s)
-  AND e.edge_type <> 'modifies'
+  AND e.edge_type::text NOT IN ('modifies', 'renamed_from')
   AND e.valid_to IS NULL AND e.retracted_at IS NULL
 GROUP BY 1 ORDER BY 2 DESC
 """

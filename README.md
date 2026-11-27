@@ -19,8 +19,9 @@ server `dg-mcp` (#139) and `dg agent-instructions` (#185).
 in this repository has ever produced an inferred edge from real data. The gate that would
 admit one is tested, and so is the traversal fallback, but only on a seeded fixture. Which files
 each commit changed is now ingested (#148), and `dg query --path` asks about a file (#150), but
-only from the command line (no MCP tool takes a path yet), only `--mode why`, and renames are not
-followed (#149). Only one repository has been evaluated.
+only from the command line (no MCP tool takes a path yet) and only `--mode why`. Renames are
+followed only when the content stayed identical (#149), and flask's ingested window has none.
+Only one repository has been evaluated.
 The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 - **Code repo:** this repository.
@@ -328,7 +329,20 @@ What it refuses, and how:
 - Not built yet, and refused with the reason rather than ignored: `--mode impact`, `attempts`
   and `lookup`, `--as-of`/`--as-recorded`, and diagrams. Prior attempts that touched a file
   (#137, file-scoped) are not part of it.
-- A file's history before a rename is under its old path (#149).
+- Renames are followed only where git recorded identical content at the new path; a file moved
+  and edited in one commit keeps its earlier history under the old path (see below, #149).
+
+**Renames.** When a path was renamed, the answer includes the commits under its earlier and later
+paths, and prints each hop as `renamed    a.py → b.py  <date>  <commit>  (git recorded identical
+content)`. An earlier path counts only for commits up to the rename, and a later one only from
+it on, so a path that was renamed away and later reused for a different file doesn't pull in the
+newcomer's history. Each direction stops after 10 hops and must move strictly back (or forward) in
+time, so a cycle (`x.py → y.py → x.py`) ends; a cut chain is said (`rename_chain_cut`). In the
+JSON, `renames` lists each hop with its `renamed_from` edge, the commit, both files (paths in
+`title` only) and the tier. A rename's tier is `explicit` (owner's decision on #149, under ADR
+0002): the repository records the same blob deleted at one path and added at the other in one
+commit. The extractor is `git_exact_rename`, and the wording is git's record of content, never
+"the author renamed it".
 
 `--format json` returns a `kind: "path"` document ([schema](docs/schema/answer.v1.json)); each
 Decision carries the same `result` object `dg query <sha> --format json` returns, cut to the paths
@@ -847,10 +861,28 @@ no walk, Decision rule or corroboration rule reads `modifies`, and a query that 
 never starts from a file. Measured on that same scratch ingest: all 18
 evaluation queries print byte-identical text and JSON with the file data and without it (a copy
 of the database with every `file` node removed). That is a fresh ingest, not the adjudicated
-graph, which has not been checked. Rename
-detection is off (it would make the clone download file contents), so a rename is a delete plus
-an add with nothing linking them (#149). The webhook receiver does not run it; a delivered
-commit gets its file edges on the next poll.
+graph, which has not been checked. The webhook receiver does not run it; a delivered commit gets
+its file edges on the next poll.
+
+**Renames (#149).** A path's identity never changes: a rename is still a delete plus an add, and
+a `renamed_from` edge (new file → old file) links the two, with the commit kept beside it in
+`file_rename` (a merge that repeats its branch's rename adds a second commit, never replaces the
+first). Only exact renames are detected: one deleted and one added path in a commit with the same
+blob id, read from the trees the blob-less clone already has. Nothing is downloaded, and there
+is no similarity score, so a file moved and edited in one commit is not linked. Never paired: the
+empty file (every empty file has the same id), submodules, a file that became a symlink, and
+content deleted or added more than once in one commit (two copies of a LICENSE), which is counted
+as ambiguous instead of guessed. Commits read before rename detection existed are checked once
+on the next pass.
+
+Measured 2026-11-27. On flask's whole default-branch history (a copy of the clone, nothing
+downloaded), git `-M100%` finds 146 renames in 21 commits. This rule finds 120 of them, all also
+git's (0 that git doesn't call a rename); the other 26 are 17 duplicated-content and 9 empty-file
+cases, which it refuses on purpose. On the scratch ingest (`dg_audit`, not the adjudicated graph)
+the window has **no renames**: the newest on flask's default branch is 2024-11-08, nine months
+before the window starts. The pass checked all 407 commits in 1.9 s, found 0, and the `--path`
+figures above did not change. So on flask this changes no answer yet; the chain, cycle,
+reused-path, merge and backfill behaviour is tested on a seeded repository.
 
 ### Edges follow edits (#121)
 

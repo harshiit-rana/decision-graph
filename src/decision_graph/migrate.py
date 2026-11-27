@@ -88,6 +88,10 @@ SENTINELS: dict[str, str] = {
     "0019": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
                 WHERE t.typname = 'edge_type' AND e.enumlabel = 'modifies')""",
     "0020": "to_regclass('public.file_ingestion_pass') IS NOT NULL",
+    # 0021 only adds an enum value, split from 0022 like 0019 from 0020.
+    "0021": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+                WHERE t.typname = 'edge_type' AND e.enumlabel = 'renamed_from')""",
+    "0022": "to_regclass('public.file_rename') IS NOT NULL",
 }
 
 

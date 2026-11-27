@@ -76,10 +76,21 @@ def decode_path(raw: bytes) -> str:
     return "".join(out)
 
 
+NULL_SHA = "0" * 40
+# The empty file. Every empty file has this id, so two of them say nothing about each other (#149).
+EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+SUBMODULE_MODE = "160000"
+
+
 @dataclass(frozen=True)
 class Change:
     status: str  # a value of STATUS
     path: str
+    # From `--raw`: the blob ids and modes either side (all-zero / "000000" where there is none).
+    old_blob: str = NULL_SHA
+    new_blob: str = NULL_SHA
+    old_mode: str = "000000"
+    new_mode: str = "000000"
 
 
 class Clone:
@@ -196,7 +207,7 @@ class Clone:
         if not shas:
             return result
         out = self.git("diff-tree", "--stdin", "-z", "-r", "--root", "--no-renames",
-                       "--diff-merges=first-parent", "--name-status",
+                       "--diff-merges=first-parent", "--raw", "--no-abbrev",
                        input=("\n".join(shas) + "\n").encode())
         tokens = out.split(b"\0")
         current: str | None = None
@@ -206,17 +217,19 @@ class Clone:
             if not tok:
                 i += 1
                 continue
-            # A status is one letter (no scores: rename and copy detection are off); anything
-            # longer is the next commit's header. So even a path that looks like a sha is read
-            # as a path, because it always follows a status.
-            if len(tok) == 1 and current is not None:
-                status = tok.decode()
-                if i + 1 >= len(tokens):
+            # An entry is `:<old mode> <new mode> <old blob> <new blob> <status>` then the path; a
+            # header is a bare sha. So even a path that looks like a sha is read as a path, because
+            # it always follows an entry's metadata.
+            if tok.startswith(b":") and current is not None:
+                meta = tok[1:].decode().split(" ")
+                if len(meta) != 5 or i + 1 >= len(tokens):
                     raise CloneError("diff-tree output ended inside an entry")
+                old_mode, new_mode, old_blob, new_blob, status = meta
                 path = decode_path(tokens[i + 1])
                 if status not in STATUS:
                     raise CloneError(f"unexpected diff-tree status {status!r} for {path!r}")
-                result.setdefault(current, []).append(Change(STATUS[status], path))
+                result.setdefault(current, []).append(
+                    Change(STATUS[status], path, old_blob, new_blob, old_mode, new_mode))
                 i += 2
                 continue
             header = tok.decode()

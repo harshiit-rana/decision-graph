@@ -21,6 +21,7 @@
       "untrusted": true
     }
   ],
+  "renames": [],
   "found": true,
   "file_coverage": {
     "commits_touching": 4,
@@ -31,6 +32,7 @@
     "graph_commits": 5,
     "commits_files_not_in_clone": 1,
     "commits_files_not_read": 0,
+    "renames_followed": 0,
     "last_file_pass_at": "2026-07-01T00:00:00+00:00",
     "last_file_pass_outcome": "ok",
     "statement": [
@@ -521,12 +523,12 @@
       "detail": "Some commits reach a Decision only by inferred edges: a lead, not a record."
     },
     {
-      "code": "renames_not_followed",
-      "detail": "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path."
+      "code": "renames_exact_only",
+      "detail": "Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path."
     }
   ],
   "caveats": [
-    "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.",
+    "Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path.",
     "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its own and names an issue or pull request in its message counts as that thread's."
   ],
   "quotes": {
