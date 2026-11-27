@@ -133,3 +133,53 @@ The drawn PRs are all later.)
 **Rule for the ingestion run (#132):** record the actual date, run
 `predict_inputs.py --ingest-date <that date>` and commit its output *before* adjudicating,
 so the prediction being tested is the one for the window that was actually ingested.
+
+### 2026-11-27, before ingestion: the window the #132 run will pin
+
+*Annotation, committed and pushed before the ingestion run, as the rule above requires. Nothing
+above is changed.*
+
+The run is on **2026-11-27**, starting after 17:00 UTC, so `cursors.load` pins a floor of about
+**2025-12-02T17:00Z** (`now - 360 days`). `predict_inputs.py --ingest-date 2026-11-27` gives
+`predict_inputs.2026-11-27.json`: window 2025-12-02 to 2026-11-27, 160 merged PRs, 26 Decision
+threads, 25 corroborated, 11 published, 20 `owns` edges, no bot-authored Decision PR.
+
+**The script undercounts in one known way, so here is the figure I expect, stated now.**
+`predict_inputs.py` selects pull requests by **merge** date. Ingestion pulls issues *and* pull
+requests by **`updated_at`**. A PR merged before the floor but touched after it is ingested.
+GitHub search lists 7 such PRs (`is:pr is:merged merged:<2025-12-02
+updated:>=2025-12-02T17:00:00Z`): #3711, #3696, #3217, #3202, #2798, #1496, #949. Applying
+`refs.closing_refs` to each one's body and commit messages:
+
+- **#3711** (merged 2025-12-01, updated 2025-12-02T22:43Z) closes #3710 (updated 2025-12-05).
+  Both are in the window, so this is a Decision the script drops. It's reviewed (R2's "13
+  reviews") and #3710 is cited in release 2.6.0, so it's corroborated and explicit.
+- **#1496** (merged **2019-02-27**, updated 2026-09-30) closes #1269, #1368, #1386, #1451 and
+  #1537, all updated 2026-09-30 (one bulk update), plus #1500 (not in the window). That makes
+  one thread and **one Decision from 2019 work**, which exists only because a 2026 bulk update
+  touched every artifact. Its corroboration and release status weren't checked.
+- #2798 closes only artifacts outside the window. #3696, #3217, #3202 and #949 close nothing.
+
+| Quantity | Registered (2026-10-17) | Script, 2026-11-27 | **Expected for this run** |
+|---|---|---|---|
+| Decisions | 28 (24 to 33) | 26 | **28** (26 + #3711 + #1496) |
+| Corroborated | 27 of 28 | 25 of 26 | 26 of 28, or 27 if #1496's thread is |
+| Explicit | 14 | 11 | 12, or 13 if #1496's thread is published |
+| `owns` | 20 | 20 | 20 |
+
+**Registered queries this window changes:**
+- **R6 and I2** (`#3693`): issue #3693 and PR #3697 were last updated 2025-10-28, before the
+  floor, so they aren't ingested. Predicted: **no candidates**, a window effect, as the
+  2026-10-17 annotation said for a late run.
+- **T1** (exact title of PR #3705): #3705 and #3700 were last updated 2025-11-20, before the
+  floor. Predicted: **no exact match**, so the registered "match tier exact, start PR #3705"
+  fails for window reasons.
+- **R2, A3** (`#3710`) and **I1** (`#3711`): predicted **to hold as registered**, because both
+  artifacts are ingested by `updated_at`. That holds only if the floor stays before
+  2025-12-02T22:43Z, i.e. the run starts before 22:43 UTC today.
+- The other 23 queries are unaffected by the floor.
+
+**What this doesn't establish:** the 2026-09-30 bulk update means `updated_at` also pulls in
+old artifacts unrelated to the window's work. 121 issues and 458 PRs updated since the floor,
+against 160 PRs merged in it. Figures measured on this run describe "what a 360-day
+`updated_at` window ingests", not "the last 12 months of work".
