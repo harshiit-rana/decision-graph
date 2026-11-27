@@ -77,6 +77,7 @@ class Attempt:
     closed_at: datetime | None
     last_word: Standing | None
     landed_in: list[Landed] = field(default_factory=list)
+    closer: trace.Closer | None = None
 
     @property
     def ref(self) -> str:
@@ -115,6 +116,7 @@ def find_attempts(conn, query: str, *, repo_node_id: int | None = None,
         found.append(Attempt(
             candidate=c, url=url_row["url"] if url_row else None, ending=closure.kind,
             closed_at=closure.closed_at, last_word=closure.last_word, landed_in=landed,
+            closer=closure.closer,
         ))
         if len(found) >= limit:
             break
@@ -156,6 +158,8 @@ def render(query: str, attempts: list[Attempt], *, out) -> None:
         p(f"  [{i}] {r.bold(a.ref)}  {r._clip(a.candidate.title, 56)}")
         p(r.dim(f"      {how}"))
         p(f"      {ENDINGS.get(a.ending, a.ending)}{when}")
+        for line in r.closer_lines(a.closer):
+            p(f"      {line}")
         for landed in a.landed_in:
             merged = f", merged {landed.merged_at:%Y-%m-%d}" if landed.merged_at else ""
             p(f"      the same thread later landed in {landed.ref}{merged}")
@@ -193,6 +197,7 @@ def document(query: str, attempts: list[Attempt]) -> dict:
                       "match": c.match},
             "ending": a.ending,
             "closed_at": a.closed_at,
+            "closed_by": contract.closer_doc(a.closer),
             "last_word": None if said is None else {
                 "body": said.body, "author_association": said.association, "at": said.at,
                 "caveat": contract.LAST_WORD_CAVEAT,

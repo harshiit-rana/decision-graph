@@ -449,6 +449,17 @@
               "$ref": "#/$defs/last_word"
             }
           ]
+        },
+        "closed_by": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/closer"
+            }
+          ],
+          "description": "Optional within v1 (added by #155): null when GitHub named nobody."
         }
       }
     },
@@ -884,6 +895,17 @@
             "$ref": "#/$defs/landed"
           },
           "description": "Merged pull requests in the same thread: tried here, landed there."
+        },
+        "closed_by": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/closer"
+            }
+          ],
+          "description": "Optional within v1 (added by #155): null when GitHub named nobody."
         }
       }
     },
@@ -2332,6 +2354,33 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "closer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "standing",
+        "rule"
+      ],
+      "description": "Who GitHub says closed the artifact (#155), and how they stand by a fixed rule. Never why it closed.",
+      "properties": {
+        "login": {
+          "type": "string",
+          "description": "A GitHub login, as a person node's external_id."
+        },
+        "standing": {
+          "enum": [
+            "member_or_above",
+            "unknown"
+          ],
+          "description": "`unknown` is not `none`: nothing they wrote in the ingested record carries OWNER, MEMBER or COLLABORATOR."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Fixed system text: the rule applied."
         }
       }
     }

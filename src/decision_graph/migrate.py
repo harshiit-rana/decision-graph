@@ -92,6 +92,8 @@ SENTINELS: dict[str, str] = {
     "0021": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
                 WHERE t.typname = 'edge_type' AND e.enumlabel = 'renamed_from')""",
     "0022": "to_regclass('public.file_rename') IS NOT NULL",
+    "0023": """EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'issue' AND column_name = 'closed_by')""",
 }
 
 

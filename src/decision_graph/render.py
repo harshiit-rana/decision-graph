@@ -528,6 +528,19 @@ def _render_last_word(said, p) -> None:
     p("    alike.")
 
 
+def closer_lines(closer) -> list[str]:
+    """Who closed it and how they stand (#155), and nothing about why. Fixed sentences around
+    the login, which goes through `safe` like any other repository-supplied name."""
+    if closer is None:
+        return []
+    who = safe(closer.login)
+    if closer.standing == "member_or_above":
+        return [f"It was closed by {who}, who speaks for the project here: something they wrote",
+                "in this repository's ingested record carries OWNER, MEMBER or COLLABORATOR."]
+    return [f"It was closed by {who}. Their standing is unknown: nothing they wrote in the",
+            "ingested record carries OWNER, MEMBER or COLLABORATOR, which is not the same as none."]
+
+
 def _render_closure(closure, mode, p) -> None:
     """Say how the artifact ended, and stop short of saying why.
 
@@ -547,6 +560,8 @@ def _render_closure(closure, mode, p) -> None:
         p(f"    {closure.ref} was closed as a duplicate on {when}.")
     else:
         p(f"    {closure.ref} was closed on {when} without being merged.")
+    for line in closer_lines(getattr(closure, "closer", None)):
+        p(f"    {line}")
     p()
 
     if mode is Mode.WHY:

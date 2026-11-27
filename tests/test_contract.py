@@ -330,6 +330,8 @@ V1_FIELDS = frozenset({
     "renames", "renames_followed", "direction", "hop", "renamed_at", "old_file", "new_file", "commit",
     # Added within v1 by #179 (kind "line"): a line as the start, blamed in the caller's checkout.
     "line", "file", "commit_sha", "original_file", "original_line", "checkout_head", "ignore_revs_file",
+    # Added within v1 by #155: who closed an artifact, and their standing by a fixed rule.
+    "closed_by", "login", "standing", "rule",
 })
 
 

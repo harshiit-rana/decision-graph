@@ -40,6 +40,7 @@
           "ref": "issue #5900",
           "kind": "unmerged",
           "closed_at": "2026-01-25T03:53:00+00:00",
+          "closed_by": null,
           "last_word": null
         }
       }

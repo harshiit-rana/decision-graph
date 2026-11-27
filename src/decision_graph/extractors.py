@@ -98,6 +98,29 @@ def extract_repository(conn: psycopg.Connection, client: GitHubClient, settings:
 # ---------------------------------------------------------------------------
 
 
+def _closed_by_column(ctx: Context) -> bool:
+    """Whether the database has migration 0023's `closed_by` column. The webhook
+    and an ingest can run against a database not yet migrated (BeforeMigration0017/0018 tests),
+    and must keep writing everything else. Checked once per context."""
+    has = getattr(ctx, "_has_closed_by", None)
+    if has is None:
+        has = ctx.conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'issue' "
+            "AND column_name = 'closed_by') AS has").fetchone()["has"]
+        ctx._has_closed_by = has  # type: ignore[attr-defined]
+    return has
+
+
+def closed_by_login(payload: dict[str, Any]) -> str | None:
+    """Who GitHub says closed it (#155). Only for a closed artifact: a reopened one keeps a stale
+    `closed_by` in some payloads, and an open artifact has no closer."""
+    if payload.get("state") != "closed" and not payload.get("closed_at"):
+        return None
+    closer = payload.get("closed_by")
+    login = closer.get("login") if isinstance(closer, dict) else None
+    return login if isinstance(login, str) and login else None
+
+
 def upsert_person(ctx: Context, payload: dict[str, Any] | None) -> int | None:
     """People are org-scoped, not repo-scoped, so repo_node_id stays NULL."""
     if not payload or not payload.get("login"):
@@ -194,6 +217,7 @@ def extract_issue_or_pr(ctx: Context, payload: dict[str, Any]) -> int:
             body=body,
             closed_at=parse_ts(payload.get("closed_at")),
             merged_at=parse_ts((payload.get("pull_request") or {}).get("merged_at")),
+            **({"closed_by": closed_by_login(payload)} if _closed_by_column(ctx) else {}),
         )
     else:
         # state_reason separates an issue that was resolved (`completed`) from one the
@@ -208,6 +232,7 @@ def extract_issue_or_pr(ctx: Context, payload: dict[str, Any]) -> int:
             body=body,
             closed_at=parse_ts(payload.get("closed_at")),
             state_reason=payload.get("state_reason"),
+            **({"closed_by": closed_by_login(payload)} if _closed_by_column(ctx) else {}),
         )
 
     # created: author -> artifact

@@ -196,6 +196,8 @@ A refusal has to be *true*, which for most artifacts means naming how they ended
 
     issue #6143 was closed as "not planned" on 2026-08-28, with nothing merged
     for it.
+    It was closed by davidism, who speaks for the project here: something they wrote
+    in this repository's ingested record carries OWNER, MEMBER or COLLABORATOR.
 
     That is why there is no Decision to walk back to: §5.1 asserts one only where
     work landed, so work that did not land produces no node. The silence is the
@@ -223,6 +225,17 @@ The last paragraph is the point. *How* it ended is in the graph and checkable; *
 is in closing discussion that is not ingested, and guessing would be the failure §5.1 exists
 to prevent — sampled closing comments include a reporter withdrawing (`"ok, my bad"`), a
 duplicate, and an already-fixed bug, none of which are decisions.
+
+**Who closed it (#155).** GitHub's `closed_by`, read from the payload already stored (no API
+call; migration 0023 backfills it), is named with the closer's standing by one fixed rule: a
+closer *speaks for the project* when something they wrote in this repository's ingested record
+(an issue, pull request or comment) carries `OWNER`, `MEMBER` or `COLLABORATOR`; otherwise their
+standing is **unknown**, which is not the same as none (a maintainer who only closes things, or
+wrote before the window, looks the same). `CONTRIBUTOR` doesn't count, as for the last word. It
+says who closed it, never why. On flask (the scratch ingest, not the adjudicated graph): 331 of
+332 closed issues and pull requests name a closer (GitHub returned `closed_by: null` for issue
+#5861); 299 closures by someone with standing, 32 unknown, 25 people. Prior attempts show the same
+line, and the JSON `closure` (and each attempt) gains `closed_by: {login, standing, rule}`.
 
 Of the 263 artifacts a Why-walk refuses, **236 end in a way the graph records** — 185 pull
 requests closed unmerged, 50 issues closed `not_planned`, one duplicate. The wording below is

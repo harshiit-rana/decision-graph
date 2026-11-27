@@ -213,6 +213,25 @@ class Closure:
     kind: str
     closed_at: datetime | None
     last_word: Standing | None = None
+    closer: "Closer | None" = None
+
+
+# How a closer stands to the project (#155), by one fixed rule. `unknown` is not "none": it means
+# nothing they wrote in the ingested record carries a standing association, which a maintainer who
+# only ever closes things, or who wrote before the window, would also show.
+MEMBER_OR_ABOVE = "member_or_above"
+UNKNOWN = "unknown"
+CLOSER_RULE = ("standing is member_or_above when something this person wrote in this repository's "
+               "ingested record (an issue, pull request or comment) carries author_association "
+               "OWNER, MEMBER or COLLABORATOR; otherwise unknown, which is not the same as none")
+
+
+@dataclass(frozen=True)
+class Closer:
+    """Who GitHub says closed an artifact, and their standing by CLOSER_RULE. Not why."""
+
+    login: str
+    standing: str  # MEMBER_OR_ABOVE | UNKNOWN
 
 
 # The endings that explain a refusal rather than merely accompanying one. An issue closed
@@ -244,7 +263,9 @@ def closure_fact(conn, node_id: int) -> Closure | None:
                i.closed_at          AS issue_closed_at,
                p.closed_at          AS pr_closed_at,
                p.merged_at          AS merged_at,
-               p.state              AS pr_state
+               p.state              AS pr_state,
+               COALESCE(i.closed_by, p.closed_by) AS closed_by,
+               n.repo_node_id
           FROM node n
           LEFT JOIN issue i         ON i.node_id = n.id
           LEFT JOIN pull_request p  ON p.node_id = n.id
@@ -274,7 +295,31 @@ def closure_fact(conn, node_id: int) -> Closure | None:
         kind=kind,
         closed_at=closed_at,
         last_word=_last_word(conn, node_id),
+        closer=closer_of(conn, row["closed_by"], row["repo_node_id"]),
     )
+
+
+def closer_of(conn, login: str | None, repo_node_id: int | None) -> Closer | None:
+    return None if not login else Closer(login, closer_standing(conn, login, repo_node_id))
+
+
+def closer_standing(conn, login: str, repo_node_id: int | None) -> str:
+    """CLOSER_RULE, read from what the graph already holds: the `created` edges from the
+    person, and each artifact's association (the comment column, or the stored payload)."""
+    row = conn.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM node person
+              JOIN edge e ON e.src_node_id = person.id AND e.edge_type = 'created'
+                         AND e.valid_to IS NULL AND e.retracted_at IS NULL
+              JOIN node a ON a.id = e.dst_node_id
+              LEFT JOIN comment c ON c.node_id = a.id
+             WHERE person.node_type = 'person' AND person.external_id = %(login)s
+               AND a.repo_node_id IS NOT DISTINCT FROM %(repo)s
+               AND COALESCE(c.author_association, a.raw->>'author_association') = ANY(%(standing)s)
+        ) AS has
+        """, {"login": login, "repo": repo_node_id, "standing": list(_STANDING)}).fetchone()
+    return MEMBER_OR_ABOVE if row["has"] else UNKNOWN
 
 
 def _last_word(conn, node_id: int) -> Standing | None:

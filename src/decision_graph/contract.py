@@ -179,6 +179,14 @@ def _context_doc(answer: Answer, facts: Facts) -> dict[str, Any] | None:
     return {"node_id": nid, "ref": ref_text, "excerpt": excerpt}
 
 
+def closer_doc(closer) -> dict[str, Any] | None:
+    """#155. The login is a GitHub identifier, the same kind of value a person node's
+    `external_id` carries; `standing` follows trace.CLOSER_RULE, stated in `rule`."""
+    if closer is None:
+        return None
+    return {"login": closer.login, "standing": closer.standing, "rule": trace.CLOSER_RULE}
+
+
 def closure_doc(closure) -> dict[str, Any] | None:
     if closure is None:
         return None
@@ -187,6 +195,7 @@ def closure_doc(closure) -> dict[str, Any] | None:
         "ref": closure.ref,
         "kind": closure.kind,
         "closed_at": closure.closed_at,
+        "closed_by": closer_doc(getattr(closure, "closer", None)),
         "last_word": None if said is None else {
             "body": said.body,
             "author_association": said.association,
