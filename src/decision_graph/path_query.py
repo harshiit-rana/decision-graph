@@ -425,9 +425,12 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
                                                    "message": REFUSALS[r.refusal]},
         "gaps": gaps(r),
         "caveats": [RENAMES_CAVEAT, ATTRIBUTION_CAVEAT],
-        "coverage": coverage.compute(conn, start_node_ids=[], repo_node_id=r.repo_node_id),
     }
-    return contract.finish_from_db(conn, doc, quotes, request=request)
+    doc = contract.finish_from_db(conn, doc, quotes, request=request)
+    # After, not before: finish_from_db computes coverage from `results`/`start`, which a path
+    # document has neither of, so it falls back to "the only repository" and ignores --repo.
+    doc["coverage"] = coverage.compute(conn, start_node_ids=[], repo_node_id=r.repo_node_id)
+    return doc
 
 
 def exit_code(r: Result) -> int:
@@ -487,6 +490,8 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
     p(render.bold("  Coverage"))
     for line in coverage_statement(r):
         p(f"    {line}")
+    if r.history["ever_succeeded"] and r.history["last_pass_outcome"] != "ok":
+        p(render.bold(f"    ! {GAPS['file_history_stale']}"))
     p(render.dim(f"    {RENAMES_CAVEAT}"))
     p()
 

@@ -353,6 +353,23 @@ class PathQueryTest(unittest.TestCase):
             path_query.query(self.conn, "src/app.py")
         self.assertEqual(self.run_query("src/app.py").repo_node_id, self.repo)
 
+    def test_a_failed_latest_pass_is_said_in_text_too(self) -> None:
+        self.conn.execute("INSERT INTO file_ingestion_pass (repo_node_id, started_at, finished_at, "
+                          "outcome, error) VALUES (%s, '2026-08-01', '2026-08-01', 'clone_failed', "
+                          "'x')", (self.repo,))
+        self.assertIn(path_query.GAPS["file_history_stale"], self.text("src/app.py"))
+        doc, _ = self.json_doc("src/app.py")
+        self.assertIn("file_history_stale", [g["code"] for g in doc["gaps"]])
+
+    def test_coverage_names_the_repository_asked_about(self) -> None:
+        # With two repositories, "the only repository" doesn't exist: coverage must come from the
+        # one --repo named (finish_from_db alone would have fallen back to none).
+        self.node("repository", "o/second", "o/second", repo=None)
+        for path in ("src/app.py", "src/nope.py"):
+            with self.subTest(path=path):
+                doc, _ = self.json_doc(path)
+                self.assertEqual(doc["coverage"]["repository"]["name"], "o/pathfix")
+
     def test_a_file_touched_only_by_commits_without_a_decision(self) -> None:
         doc, code = self.json_doc("src/_x.py", list_all=True)
         self.assertEqual((code, doc["found"], doc["refusal"]["kind"]), (0, False, "no_rationale_recorded"))

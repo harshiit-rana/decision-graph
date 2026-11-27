@@ -526,14 +526,18 @@ class ExistingInstallTest(unittest.TestCase):
             cli.cmd_roles(mock.Mock(action="setup", skip_snapshot=True))
         reader = roles.dsn_for(self.db.dsn, roles.READER, cli.read_env())
         with mock.patch.dict(os.environ, {"DATABASE_URL": reader}):
-            for name, call in (
-                ("query", lambda: query.main(["zzhub", "--mode", "impact", "--format", "json"])),
-                ("context", lambda: context.main(["zzhub"])),
+            for name, call, want in (
+                ("query", lambda: query.main(["zzhub", "--mode", "impact", "--format", "json"]), 0),
+                ("context", lambda: context.main(["zzhub"]), 0),
+                # #150 reads file, file_change, commit_files, file_ingestion_pass. No file pass has
+                # run here, so the answer is the refusal (exit 1), read as the reader.
+                ("query --path", lambda: query.main(["--path", "src/x.py", "--format", "json"]), 1),
+                ("context --path", lambda: context.main(["--path", "src/x.py"]), 1),
             ):
                 out, err = io.StringIO(), io.StringIO()
                 with self.subTest(surface=name), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     code = call()
-                    self.assertEqual(code, 0, err.getvalue())
+                    self.assertEqual(code, want, err.getvalue())
                     self.assertNotIn("permission denied", err.getvalue() + out.getvalue())
                     self.assertTrue(out.getvalue().strip(), "the surface printed nothing")
             export = Path(self.tmp.name) / "as-reader.dgsnap"

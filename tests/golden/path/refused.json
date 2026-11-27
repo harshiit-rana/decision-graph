@@ -52,6 +52,10 @@
     "Renames aren't followed (#149): a rename is recorded as a delete plus an add, so a file's history before a rename is under its old path.",
     "Each commit gets the answer `dg query <sha>` gives it. A commit that is in no thread of its own and names an issue or pull request in its message counts as that thread's."
   ],
+  "quotes": {
+    "mode": "all",
+    "suppressed": 0
+  },
   "coverage": {
     "repository": {
       "name": "o/pathfix",
@@ -70,10 +74,6 @@
         "detail": "The database has no ingestion cursor for this repository, so completeness can't be stated."
       }
     ]
-  },
-  "quotes": {
-    "mode": "all",
-    "suppressed": 0
   },
   "provenance": {
     "request": {
