@@ -109,6 +109,46 @@ class FileSchemaTest(unittest.TestCase):
         self.assertEqual([c.node_type for c in named], ["file"])
 
 
+class RunOrderTest(unittest.TestCase):
+    """The file pass runs after post-processing, so it can never cost a run its Decisions."""
+
+    def run_ingest(self, files_side_effect=None) -> list[str]:
+        from decision_graph import run
+        from decision_graph.config import Settings
+
+        order: list[str] = []
+        conn = unittest.mock.MagicMock()
+        settings = Settings(database_url="x", github_token="x", target_repo="o/r")
+        with unittest.mock.patch.object(run, "GitHubClient"), \
+             unittest.mock.patch.object(run.extractors, "extract_repository", return_value=1), \
+             unittest.mock.patch.object(run.db, "start_run", return_value=7), \
+             unittest.mock.patch.object(run.db, "finish_run"), \
+             unittest.mock.patch.object(run, "_report"), \
+             unittest.mock.patch.object(run, "_ingest_resource",
+                                        side_effect=lambda ctx, r, *a: order.append(r)), \
+             unittest.mock.patch.object(run, "postprocess",
+                                        side_effect=lambda ctx, **k: order.append("postprocess")), \
+             unittest.mock.patch.object(run.files, "ingest_files",
+                                        side_effect=files_side_effect or (lambda ctx, rid: order.append("files"))):
+            code = run._ingest_locked(conn, settings, resources=list(run.DEFAULT_RESOURCES),
+                                      max_pages=None, reconcile=False, synthesize=True)
+        order.append(f"exit {code}")
+        return order
+
+    def test_files_comes_last(self) -> None:
+        order = self.run_ingest()
+        self.assertEqual(order[-3:], ["postprocess", "files", "exit 0"])
+        self.assertNotIn("files", order[:-3])
+
+    def test_a_failing_file_pass_still_had_its_decisions(self) -> None:
+        def boom(ctx, rid):
+            raise psycopg.errors.InsufficientPrivilege("no grant on file_change")
+
+        order = self.run_ingest(boom)
+        self.assertIn("postprocess", order)
+        self.assertEqual(order[-1], "exit 1")  # reported as a failed run, not hidden
+
+
 class DecodePathTest(unittest.TestCase):
     def test_one_to_one(self) -> None:
         from decision_graph.gitclone import decode_path

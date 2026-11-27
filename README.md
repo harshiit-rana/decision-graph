@@ -781,8 +781,11 @@ no file contents) in `DG_CLONE_DIR` (default `~/.cache/decision-graph/clones`; i
 `dgclones` volume), and fetches branch heads plus every pull request's head, because a PR's
 commits are in the graph but on no branch. Each commit gets a `modifies` edge to each path it
 added, modified, deleted or changed the type of, timed at the commit, explicit by construction.
-A merge is read against its first parent, under its own extractor name. Git must be installed;
-without it, or without network access, the pass is recorded as failed and the run carries on.
+A merge is read against its first parent, under its own extractor name. It runs after Decision
+synthesis, so nothing else in a run depends on it. Git must be installed; without it, or without
+network access, the pass is recorded as failed and the run carries on. **An image built before
+#148 has no git**: run `docker compose build` once, or every Docker ingest records the file pass as
+failed ("git is not installed").
 
 The clone and the graph are joined on sha, and every difference is counted, never dropped: a
 graph commit missing from the clone (`not_in_clone`, retried every pass), and a default-branch
@@ -795,7 +798,10 @@ commits were in the clone, and all 103 default-branch commits since the window b
 the graph, so 0 unexplained; 220 files, 1,133 `modifies` edges. A second pass wrote nothing.
 
 What it does not do yet: no walk, Decision rule or corroboration rule reads `modifies`, and a
-query that names no type never starts from a file, so no existing answer changed. Rename
+query that names no type never starts from a file. Measured on that same scratch ingest: all 18
+evaluation queries print byte-identical text and JSON with the file data and without it (a copy
+of the database with every `file` node removed). That is a fresh ingest, not the adjudicated
+graph, which has not been checked. Rename
 detection is off (it would make the clone download file contents), so a rename is a delete plus
 an add with nothing linking them (#149). The webhook receiver does not run it; a delivered
 commit gets its file edges on the next poll.

@@ -92,9 +92,10 @@ SELECT
 # the count -- and made this page disagree with eval/figures.sql, which is the script whose
 # whole purpose is that the numbers can be checked.
 #
-# `modifies` (commit -> file, #148) is left out: it is explicit by construction, no walk or Decision
-# rule reads it, and on flask it alone is several times every other edge, so counting it would
-# make this table about file churn instead of the evidence behind answers. dg status counts it.
+# `modifies` (commit -> file, #148) is left out: it is explicit by construction and no walk or
+# Decision rule reads it, so no answer rests on it. On flask (dg_audit, 2026-11-27) it is 1,133
+# edges against 2,248 of every other type, so counting it would inflate the explicit row by about
+# half with file churn. dg status and eval/figures.sql count it separately.
 TIERS_SQL = """
 SELECT e.evidence_tier::text AS tier, count(*) AS edges
 FROM edge e

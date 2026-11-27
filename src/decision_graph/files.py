@@ -51,8 +51,9 @@ class PassFigures:
 
 def ingest_files(ctx: Context, run_id: int | None = None, *, clone_dir: str | None = None,
                  remote: str | None = None) -> PassFigures:
-    """One pass. A clone that can't be made or refreshed is recorded on the pass, not raised:
-    the rest of the run (Decisions, tiers) doesn't depend on files."""
+    """One pass. A clone that can't be made or refreshed is recorded on the pass, not raised.
+    A database error does raise; `dg ingest` runs this after post-processing, so that costs the
+    run its file edges, never its Decisions or tiers."""
     conn = ctx.conn
     owner, name = ctx.settings.owner, ctx.settings.name
     figures = PassFigures()

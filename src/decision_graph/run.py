@@ -104,10 +104,20 @@ def _ingest_locked(
             conn.commit()
 
         for resource in resources:
+            if resource == "files":
+                continue  # after post-processing, below
             log.info("--- %s ---", resource)
             _ingest_resource(ctx, resource, run_id, max_pages)
 
         postprocess(ctx, synthesize=synthesize)
+
+        if "files" in resources:
+            # From the local clone, not the API (#148, ADR 0005). After post-processing because no
+            # Decision, tier or queued reference depends on it, so a failure here (a clone error is
+            # recorded on the pass; a database error fails the run) can't cost this run its
+            # Decisions. And after every resource, so each commit the run wrote is already a node.
+            log.info("--- files ---")
+            files.ingest_files(ctx, run_id)
 
     except RateLimitExhausted as exc:
         conn.commit()  # cursors are already consistent; keep the progress
@@ -240,11 +250,6 @@ def _ingest_resource(ctx: Context, resource: str, run_id: int, max_pages: int | 
     if resource == "wiki":
         extractors.extract_wiki(ctx)
         conn.commit()
-        return
-    if resource == "files":
-        # From the local clone, not the API (#148, ADR 0005). Last in DEFAULT_RESOURCES so every
-        # commit this run wrote, from /commits and from each PR's commit list, is already a node.
-        files.ingest_files(ctx, run_id)
         return
 
     cursor = cursors.load(conn, ctx.repo_node_id, resource, ctx.settings.backfill_months)
