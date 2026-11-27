@@ -192,6 +192,32 @@ class RoundTripTest(unittest.TestCase):
         finally:
             fresh.close()
 
+    def test_a_restore_across_time_zones_is_identical(self) -> None:
+        # Until 2026-11-27 COPY wrote timestamps in the exporting session's TimeZone and the import
+        # hashed them in its own, so a snapshot from a UTC container was refused on a +05:30 host.
+        src_name, dst_name = "dg_snapshot_tz_src", "dg_snapshot_tz_dst"
+        for name in (src_name, dst_name):
+            self.admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+            self.admin.execute(f"CREATE DATABASE {name}")
+        self.addCleanup(lambda: [self.admin.execute(f"DROP DATABASE IF EXISTS {n} WITH (FORCE)")
+                                 for n in (src_name, dst_name)])
+        src = self.db.connect(_dsn_for(src_name))
+        migrate.apply_all(src, MIGRATIONS)
+        self._seed(src)
+        src.execute("SET TIME ZONE 'America/New_York'")
+        manifest = snapshot.export(src, self.file, project_dir=ROOT)
+        src.close()
+        self.assertEqual(manifest["session"]["TimeZone"], "UTC")
+
+        dst = self.db.connect(_dsn_for(dst_name))
+        dst.execute("SET TIME ZONE 'Asia/Kolkata'")
+        dst.commit()
+        snapshot.import_(dst, self.file, directory=MIGRATIONS)  # raises if any table differs
+        got = dst.execute("SELECT count(*) AS n FROM node").fetchone()["n"]
+        dst.close()
+        self.assertEqual(got, manifest["tables"]["node"]["rows"])
+        self.assertGreater(got, 0)
+
     def test_the_archive_holds_a_manifest_and_one_file_per_table(self) -> None:
         src = self.db.connect(_dsn_for(self.SRC))
         migrate.apply_all(src, MIGRATIONS)

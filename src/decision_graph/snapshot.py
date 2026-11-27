@@ -121,12 +121,27 @@ def _copy_out(conn, table: str, columns: list[str]) -> bytes:
     return buf.getvalue()
 
 
+# The text COPY writes for a timestamptz (and a date or an interval) depends on these session
+# settings, and the import checks every table by hashing that text. Exported under one TimeZone and
+# checked under another, every table with a timestamp "did not restore identically" -- the restore
+# was refused (from a UTC container into a +05:30 host, say). So the export pins them and records
+# them, and the import checks under the same ones. A snapshot without the key (before 2026-11-27)
+# is checked under the importing session's settings, as it always was.
+SESSION = {"TimeZone": "UTC", "DateStyle": "ISO, MDY", "IntervalStyle": "postgres"}
+
+
+def _pin_session(conn, settings: dict[str, str]) -> None:
+    for name, value in settings.items():
+        conn.execute("SELECT set_config(%s, %s, true)", (name, value))
+
+
 def export(conn, path: Path, *, project_dir: Path | None = None) -> dict:
     """Write a snapshot of the connected database to `path`. Returns the manifest."""
     # One consistent view of every table, so a concurrent ingest can't produce a snapshot
     # that no single moment ever held.
     conn.rollback()
     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    _pin_session(conn, SESSION)
     token = os.environ.get("GITHUB_TOKEN") or ""
     tables = {}
     blobs = {}
@@ -160,6 +175,7 @@ def export(conn, path: Path, *, project_dir: Path | None = None) -> dict:
         "migrations": migrate.ledger(conn),
         "repositories": repos,
         "node_counts": counts,
+        "session": SESSION,
         "tables": tables,
     }
     conn.rollback()
@@ -218,6 +234,11 @@ def import_(conn, path: Path, *, directory: Path | None = None) -> dict:
     conn.commit()
     with zipfile.ZipFile(path) as z, conn.transaction():
         conn.execute("SET LOCAL session_replication_role = replica")
+        session = manifest.get("session") or {}
+        if set(session) - set(SESSION):
+            raise SnapshotError("the snapshot names session settings this code doesn't know: "
+                                + ", ".join(sorted(set(session) - set(SESSION))))
+        _pin_session(conn, session)
         conn.execute(sql.SQL("TRUNCATE {} CASCADE").format(
             sql.SQL(", ").join(sql.Identifier(t) for t in sorted(present))))
         for table, meta in manifest["tables"].items():
