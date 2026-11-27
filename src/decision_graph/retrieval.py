@@ -247,13 +247,17 @@ def find_candidates(
             WHERE title IS NOT NULL
               AND similarity(title, %(q)s) >= %(floor)s {type_filter} {repo_filter}
         )
-        SELECT DISTINCT ON (id) id, node_type, external_id, title, match, score
+        SELECT DISTINCT ON (id) id, node_type, external_id, title, match, score, tier
         FROM matches
         ORDER BY id, score DESC, tier
     """
 
     rows = conn.execute(sql, params).fetchall()
-    rows.sort(key=lambda r: (-r["score"], r["id"]))
+    # Tier breaks a tie in score between two nodes too (#132 round-trip). pg_trgm sees only
+    # alphanumeric words, so `similarity('3.1.3', '3.1.1')` is 1.0, both being {3, 1}. A fuzzy 1.0
+    # tied the exact title match, and the lower node id won: 19 of 38 flask release names
+    # resolved to a different release.
+    rows.sort(key=lambda r: (-r["score"], r["tier"], r["id"]))
 
     return [
         Candidate(

@@ -189,9 +189,23 @@ class TierLabelTest(unittest.TestCase):
         self.assertTrue(found)
         self.assertEqual(found[0].match, "fuzzy")
 
+    def test_an_exact_title_beats_a_fuzzy_one_scoring_the_same(self) -> None:
+        # pg_trgm reads only alphanumeric words: '3.1.3' and '3.1.1' are both {3, 1}, so their
+        # similarity is 1.0 and tied the exact match. The older release (lower id) won, and 19
+        # of 38 flask release names typed back resolved to another release (#132 round-trip).
+        older = self.node("release", "fixture-zq.4.zq", "zq.4.zq")  # words {zq, 4}
+        wanted = self.node("release", "fixture-zq.4.4", "zq.4.4")   # words {zq, 4}
+        self.assertLess(older, wanted)
+
+        found = retrieval.find_candidates(self.conn, "zq.4.4", limit=5)
+
+        self.assertEqual((found[0].node_id, found[0].match), (wanted, "exact"))
+        self.assertEqual(found[1].node_id, older)
+        self.assertEqual(found[0].score, found[1].score)  # the tie this is about
+
     def test_the_tie_break_does_not_reorder_candidates(self) -> None:
-        # `tier` is the last ordering key, after `score`, so it settles which label survives
-        # for one node and never which node comes first.
+        # `score` orders nodes first; `tier` only breaks a tie in score (see the test above),
+        # and settles which label survives for one node.
         exact = self.node("issue", "990103", "fixture widening backoff")
         near = self.node("issue", "990104", "fixture widening backoffs")
 
