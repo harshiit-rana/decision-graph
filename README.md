@@ -1178,6 +1178,15 @@ either, and says so: this repository records review on a small fraction of its p
 so review would rank almost everyone equally at zero. Bot accounts are named separately
 rather than folded into the human counts.
 
+Where file history has been ingested (#148), it shows **where the record explains nothing**
+(#186): the files and directories changed most often in the window by commits that reach no
+Decision, ranked by that count. Each row is the coverage line `dg query --path` prints for the
+same path, counted the same way (renames followed, a commit counted once per directory), so any
+row can be checked with that command. The rule is printed beside the table. It measures the
+record, not the code or the people: "without a Decision" means nothing was recorded, not that
+there was no reason. There is no per-person breakdown. Without a complete file pass the section
+says it was not computed rather than disappearing.
+
 Its numbers come from the graph at the moment you run it, not from `eval/results.json` —
 that file is the record of an evaluation run and stays one — and they agree with
 `eval/figures.sql`, which is the script that exists so any figure here can be checked.

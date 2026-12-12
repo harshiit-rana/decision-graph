@@ -155,7 +155,9 @@ def canonical(doc):
 
 
 @unittest.skipUnless(DSN, "DATABASE_URL not set")
-class PathQueryTest(unittest.TestCase):
+class PathFixture(unittest.TestCase):
+    """The seeded repository, without tests of its own; `test_unexplained` reuses it (#186)."""
+
     def setUp(self) -> None:
         from decision_graph import db
 
@@ -281,6 +283,9 @@ class PathQueryTest(unittest.TestCase):
         path_query.render_text(self.conn, self.run_query(path), list_all=list_all, out=out)
         return out.getvalue()
 
+
+@unittest.skipUnless(DSN, "DATABASE_URL not set")
+class PathQueryTest(PathFixture):
     # -- the acceptance criteria -------------------------------------------------------------
 
     def test_the_decision_behind_a_file_appears_with_its_trace(self) -> None:
