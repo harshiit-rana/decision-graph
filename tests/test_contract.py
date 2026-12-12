@@ -316,6 +316,9 @@ V1_FIELDS = frozenset({
     "resource", "lowest_number_in_window", "name",
     # Added within v1 by #175: conflicting evidence, listed and never resolved.
     "conflicts", "sides", "label", "edge", "facts", "node",
+    # Added within v1 by the file lifecycle (roadmap A): when a file appeared, moved, went.
+    "lifecycle", "created_in_window", "earliest_change_at", "events", "event", "file_node_id",
+    "old_file_node_id", "reached_decision_node_id", "oldest_touch_at",
     # Added within v1 by #129: where a Why answer leaves the artifact's own thread.
     "crosses_thread", "scope", "step_index", "from_thread", "to_thread",
     # Added within v1 by #130: an opt-in path cap, with the omitted paths counted.

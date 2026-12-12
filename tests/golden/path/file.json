@@ -27,6 +27,14 @@
     "reason": "no_clone",
     "detail": "TraceMind has no clone of this repository here, so paths at HEAD were not checked."
   },
+  "lifecycle": {
+    "created_in_window": false,
+    "earliest_change_at": "2026-03-01T00:00:00+00:00",
+    "events": [],
+    "statement": [
+      "Created before the window: the earliest change the graph holds is from 2026-03-01, and it modifies the file."
+    ]
+  },
   "found": true,
   "file_coverage": {
     "commits_touching": 4,
@@ -51,6 +59,7 @@
       "decision_node_id": "node#2",
       "attribution": "own_thread",
       "newest_touch_at": "2026-03-01T00:00:00+00:00",
+      "oldest_touch_at": "2026-03-01T00:00:00+00:00",
       "commits": [
         {
           "node_id": "node#3",
@@ -196,6 +205,7 @@
       "decision_node_id": "node#5",
       "attribution": "other_thread",
       "newest_touch_at": "2026-04-01T00:00:00+00:00",
+      "oldest_touch_at": "2026-04-01T00:00:00+00:00",
       "commits": [
         {
           "node_id": "node#6",
@@ -370,6 +380,7 @@
       "decision_node_id": "node#9",
       "attribution": "inferred",
       "newest_touch_at": "2026-05-01T00:00:00+00:00",
+      "oldest_touch_at": "2026-05-01T00:00:00+00:00",
       "commits": [
         {
           "node_id": "node#10",
@@ -545,6 +556,10 @@
     {
       "code": "renames_exact_only",
       "detail": "Renames are followed only where git recorded identical content at the new path in one commit (#149). A file moved and edited in the same commit is a delete plus an add, so its history before that is under the old path."
+    },
+    {
+      "code": "created_before_window",
+      "detail": "No commit in the graph added this file, so it was created before the earliest change the graph holds; who created it and why is outside the record."
     }
   ],
   "caveats": [

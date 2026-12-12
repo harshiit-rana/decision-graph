@@ -92,6 +92,8 @@ GAPS = {
     "renames_exact_only": RENAMES_CAVEAT,
     "rename_chain_cut": f"A chain of renames is longer than {MAX_RENAME_HOPS} hops; the paths "
     "beyond that are not included.",
+    "created_before_window": "No commit in the graph added this file, so it was created before "
+    "the earliest change the graph holds; who created it and why is outside the record.",
 }
 
 
@@ -462,6 +464,101 @@ def check_head(conn, repo_node_id, files, renames, renamed_files) -> dict[str, A
 
 
 # ---------------------------------------------------------------------------
+# Lifecycle: when the file appeared, moved and disappeared (roadmap A, file-level intelligence)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Event:
+    """One lifecycle event: a commit that added, deleted or renamed the file."""
+
+    event: str  # added | deleted | renamed
+    at: datetime | None
+    touch: Touch | None  # the commit as it touched the path; None when it is not among them
+    commit_id: int
+    sha: str
+    file_id: int  # the file it happened to (for a rename, the path it became)
+    old_file_id: int | None = None  # renames only: the path it had before
+
+
+_EVENT_ORDER = {"added": 0, "renamed": 1, "deleted": 2}
+
+
+def _when(t: datetime | None) -> tuple[bool, float]:
+    """Oldest first, an unknown date last."""
+    return (t is None, t.timestamp() if t else 0.0)
+
+
+def lifecycle(r: Result) -> dict[str, Any] | None:
+    """Added, deleted and renamed events for a matched file, oldest first. A file only: a directory
+    holds many lifecycles, and listing them is `dg query --path FILE` for each.
+
+    Read from the change git recorded on each `modifies` edge (#148) and from the recorded
+    renames (#149), so nothing is inferred. A rename commit's delete+add pair is one `renamed`
+    event, not a deletion and a creation. `created_in_window` is true only when the oldest event
+    the graph holds adds the file: when the oldest change is a modification, the file is older
+    than the record and the document says so instead of calling that commit its creation.
+    """
+    if r.match != "file" or not r.touches:
+        return None
+    by_commit = {t.node_id: t for t in r.touches}
+    paired = {(x.commit_id, f) for x in r.renames for f in (x.old_id, x.new_id)}
+    events: list[Event] = []
+    for x in r.renames:
+        t = by_commit.get(x.commit_id)
+        events.append(Event("renamed", x.renamed_at, t, x.commit_id, x.sha, x.new_id, x.old_id))
+    for t in r.touches:
+        for fid, change, _edge in t.changes:
+            if change in ("added", "deleted") and (t.node_id, fid) not in paired:
+                events.append(Event(change, t.committed_at, t, t.node_id, t.sha, fid))
+    oldest = min(r.touches, key=lambda t: (_when(t.committed_at), t.node_id))
+    events.sort(key=lambda e: (_when(e.at), _EVENT_ORDER[e.event], e.commit_id))
+    created = any(e.event == "added" and e.commit_id == oldest.node_id for e in events)
+    return {"events": events, "created_in_window": created, "earliest": oldest}
+
+
+def lifecycle_statement(life: dict[str, Any]) -> list[str]:
+    """Fixed sentences with numbers and dates only: no repository text."""
+    oldest = life["earliest"]
+    when = f"{oldest.committed_at:%Y-%m-%d}" if oldest.committed_at else "an unknown date"
+    n = {k: sum(1 for e in life["events"] if e.event == k) for k in ("added", "deleted", "renamed")}
+    lines = [f"Created in the window, on {when}." if life["created_in_window"] else
+             f"Created before the window: the earliest change the graph holds is from {when}, "
+             "and it modifies the file."]
+    if n["deleted"]:
+        lines.append(f"Deleted {render.plural(n['deleted'], 'time')}"
+                     + (f", added again {render.plural(n['added'] - int(life['created_in_window']), 'time')}."
+                        if n["added"] - int(life["created_in_window"]) > 0 else "."))
+    if n["renamed"]:
+        lines.append(f"Renamed {render.plural(n['renamed'], 'time')} with identical content.")
+    return lines
+
+
+def _event_doc(e: Event) -> dict[str, Any]:
+    t = e.touch
+    return {
+        "event": e.event,
+        "at": e.at,
+        "commit": contract.node_doc(e.commit_id, "commit", e.sha, t.title if t else None,
+                                    t.url if t else None),
+        "file_node_id": e.file_id,
+        "old_file_node_id": e.old_file_id,
+        "attribution": t.best if t else None,
+        "reached_decision_node_id": sorted(t.decisions) if t else [],
+    }
+
+
+def lifecycle_doc(r: Result) -> dict[str, Any] | None:
+    life = lifecycle(r)
+    if life is None:
+        return None
+    return {"created_in_window": life["created_in_window"],
+            "earliest_change_at": life["earliest"].committed_at,
+            "events": [_event_doc(e) for e in life["events"]],
+            "statement": lifecycle_statement(life)}
+
+
+# ---------------------------------------------------------------------------
 # The coverage line, and the JSON
 # ---------------------------------------------------------------------------
 
@@ -518,6 +615,9 @@ def gaps(r: Result) -> list[dict[str, str]]:
     codes.add("renames_exact_only")
     if r.rename_chain_cut:
         codes.add("rename_chain_cut")
+    life = lifecycle(r)
+    if life is not None and not life["created_in_window"]:
+        codes.add("created_before_window")
     return [{"code": k, "detail": v} for k, v in GAPS.items() if k in codes]
 
 
@@ -558,6 +658,7 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
             "decision_node_id": g.decision_id,
             "attribution": g.attribution,
             "newest_touch_at": g.newest,
+            "oldest_touch_at": min((t.committed_at for t in g.touches if t.committed_at), default=None),
             "commits": [_commit_doc(t) for t in g.touches],
             "result": contract.result_doc(cand, g.answer, facts, url=rep.url,
                                           conflicts=conflicts.detect(conn, g.answer)),
@@ -573,6 +674,7 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
         "files": [_file_doc(f) for f in r.files],
         "renames": [_rename_doc(r, x) for x in r.renames],
         "at_head": None if r.at_head is None else evidence_changes.head_doc(r.at_head),
+        "lifecycle": lifecycle_doc(r),
         "found": bool(r.groups),
         "file_coverage": {
             **coverage_counts(r),
@@ -623,6 +725,22 @@ _ALSO = {"other_thread": "  (only through another thread)",
 def _short(t: Touch) -> str:
     when = f"{t.committed_at:%Y-%m-%d}" if t.committed_at else "date unknown"
     return f"{trace.ref('commit', t.sha)}  {render.dim(when)}  {render.one_line(t.title)[:56]}"
+
+
+def _event_line(e: "Event", paths: dict[int, str], titles: dict[int, str | None]) -> str:
+    when = f"{e.at:%Y-%m-%d}" if e.at else "date unknown"
+    title = render.one_line(e.touch.title)[:48] if e.touch else ""
+    line = f"{render.dim(when)}  {trace.ref('commit', e.sha)}  {title}"
+    if e.event == "renamed" and e.old_file_id is not None:
+        line += render.dim(f"  from {render.one_line(paths.get(e.old_file_id, '?'))}")
+    t = e.touch
+    if t is None or t.best is None:
+        return line + render.dim("  (no Decision)")
+    names = [render.one_line(titles.get(d))[:40] for d in sorted(t.decisions) if titles.get(d)]
+    how = {"own_thread": "", "other_thread": " only through another thread",
+           "inferred": " only by inferred edges"}[t.best]
+    tail = f"  → decision{how}: " + "; ".join(names) if names else f"  → a Decision{how}"
+    return line + render.dim(tail)
 
 
 def head_lines(check: dict[str, Any] | None, limit: int = 10) -> list[str]:
@@ -679,6 +797,16 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
     for line in head_lines(r.at_head):
         p(line)
     p()
+    life = lifecycle(r)
+    if life is not None:
+        titles = {g.decision_id: (g.answer.paths[0].ref(g.decision_id).title if g.answer.paths else None)
+                  for g in r.groups}
+        p(render.bold("  Lifecycle"))
+        for line in lifecycle_statement(life):
+            p(f"    {line}")
+        for e in life["events"]:
+            p(f"    {e.event:<8} " + _event_line(e, paths, titles))
+        p()
     p(render.bold("  Coverage"))
     for line in coverage_statement(r):
         p(f"    {line}")

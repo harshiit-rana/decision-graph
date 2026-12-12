@@ -3,6 +3,9 @@ Why does this path look the way it does?   'src/app.py'
   file       src/app.py
   at HEAD    not checked: TraceMind has no clone of this repository here, so paths at HEAD were not checked.
 
+  Lifecycle
+    Created before the window: the earliest change the graph holds is from 2026-03-01, and it modifies the file.
+
   Coverage
     1 of 4 commits that touched this file in the window belong to a Decision.
     Not counted: 1 that reach one only through another thread, 1 only by inferred edges.

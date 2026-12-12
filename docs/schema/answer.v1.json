@@ -1820,6 +1820,10 @@
         "result": {
           "$ref": "#/$defs/result",
           "description": "That commit's own Why result, cut to the paths ending at this Decision: what `dg query <sha> --format json` returns, narrowed."
+        },
+        "oldest_touch_at": {
+          "$ref": "#/$defs/timestamp",
+          "description": "The oldest commit among `commits`. Optional within v1 (added with the file lifecycle)."
         }
       }
     },
@@ -2117,6 +2121,17 @@
             }
           ],
           "description": "Optional within v1 (added by #180)."
+        },
+        "lifecycle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/path_lifecycle"
+            }
+          ],
+          "description": "Optional within v1 (file lifecycle). Null for a directory, a refusal, or a file no commit touched."
         }
       }
     },
@@ -2139,7 +2154,8 @@
             "inferred_only",
             "renames_not_followed",
             "renames_exact_only",
-            "rename_chain_cut"
+            "rename_chain_cut",
+            "created_before_window"
           ],
           "description": "`renames_not_followed` was emitted before #149 and no longer is; it stays valid so documents from then still validate (v1 only gains values)."
         },
@@ -2649,6 +2665,100 @@
           }
         }
       ]
+    },
+    "path_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One lifecycle event of a matched file: a commit that added, deleted or renamed it, read from the change git recorded (#148) and the recorded renames (#149). A rename commit's delete and add are one `renamed` event.",
+      "required": [
+        "event",
+        "at",
+        "commit",
+        "file_node_id",
+        "old_file_node_id",
+        "attribution",
+        "reached_decision_node_id"
+      ],
+      "properties": {
+        "event": {
+          "enum": [
+            "added",
+            "deleted",
+            "renamed"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "commit": {
+          "$ref": "#/$defs/node"
+        },
+        "file_node_id": {
+          "type": "integer",
+          "description": "The file it happened to; for a rename, the path it became."
+        },
+        "old_file_node_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Renames only: the path it had before."
+        },
+        "attribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "own_thread",
+            "other_thread",
+            "inferred",
+            null
+          ],
+          "description": "The commit's best attribution, as in `decisions`; null when it reaches no Decision."
+        },
+        "reached_decision_node_id": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Every Decision the commit's own Why answer reaches (see `decisions` for how)."
+        }
+      }
+    },
+    "path_lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "When a matched file appeared, moved and disappeared. Files only.",
+      "required": [
+        "created_in_window",
+        "earliest_change_at",
+        "events",
+        "statement"
+      ],
+      "properties": {
+        "created_in_window": {
+          "type": "boolean",
+          "description": "True only when the oldest change the graph holds adds the file. False means the file is older than the record: the oldest change is a modification, and it is not called the creation."
+        },
+        "earliest_change_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path_event"
+          },
+          "description": "Oldest first."
+        },
+        "statement": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fixed sentences with numbers and dates. No repository text."
+        }
+      }
     }
   }
 }

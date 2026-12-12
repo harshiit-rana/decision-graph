@@ -12,6 +12,7 @@
   "files": [],
   "renames": [],
   "at_head": null,
+  "lifecycle": null,
   "found": false,
   "file_coverage": {
     "commits_touching": 0,

@@ -334,6 +334,15 @@ own answer stays in its thread counts; one that reaches a Decision only through 
 many commits in the graph the changed files are unknown (not in the clone, or not read yet),
 because those can be missing from the answer.
 
+For a file it also prints the **lifecycle**: when the file was added, renamed, deleted or added
+again, each with its commit and the Decision that commit reaches, or "(no Decision)". It reads the
+change git recorded on each commit and the recorded renames, and infers nothing: a rename commit's
+delete and add are one "renamed" event. The oldest change the graph holds is called the creation
+only if it adds the file; when it modifies it, the file is older than the record and the answer
+says "created before the window" (gap `created_before_window`) instead of crediting that commit.
+JSON: `lifecycle` (events oldest first, with `attribution` and `reached_decision_node_id`), and
+each Decision gains `oldest_touch_at`. A directory has no lifecycle; ask about its files.
+
 What it refuses, and how:
 - A path no commit touched is a fixed refusal (`path_not_in_history`, exit 1), not an empty list.
 - If no file pass has succeeded, or the latest one failed, it says the history hasn't been read
