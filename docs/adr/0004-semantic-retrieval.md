@@ -1,6 +1,6 @@
 # 0004 — Semantic retrieval
 
-**Status:** Proposed — awaiting owner decision
+**Status:** Accepted — 2026-12-12, by the project owner
 
 ## Facts
 
@@ -62,4 +62,18 @@ Retrieval output must also say which tier matched (it already labels `exact titl
 
 ## Decision
 
-_Pending._
+**Accepted, 2026-12-12, by the project owner: hybrid retrieval, B then C, gated by the
+benchmark.**
+
+- Tiers in fixed priority: exact title / identifier (always wins), Postgres full-text over
+  title, body and comments (B), local-embedding nearest neighbours (C), trigram last.
+- Every hit says which tier matched it; a semantic-only hit is a candidate, never a
+  confident start node, and close candidates in different threads are returned instead of
+  walked (H3).
+- Query expansion uses the repository's own vocabulary (labels, issue ↔ PR titles, an
+  editable vocabulary file) and is shown in the output; reranking is a fixed, documented
+  formula over tier, evidence quality, recency and text score.
+- Embeddings use a local model by default, so repository text does not leave the machine; a
+  remote embedding API is opt-in and says so. Never an external vector database (D).
+- The paraphrase benchmark (#144) is run before and after; a change ships only if the
+  wrong-start rate does not rise.

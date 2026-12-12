@@ -1,6 +1,6 @@
 # 0007 — Repository permissions and multi-repository support
 
-**Status:** Proposed — awaiting owner decision
+**Status:** Accepted — 2026-12-12, by the project owner
 
 ## Facts
 
@@ -49,4 +49,16 @@ C stays out of scope (PRD §4) until a real deployment needs it.
 
 ## Decision
 
-_Pending._
+**Accepted, 2026-12-12, by the project owner: option B, many repositories in one trust
+domain, with cross-repository reasoning.**
+
+- One database may hold several repositories; every command takes `--repo` or a configured
+  default, and no figure silently mixes repositories (#166).
+- Relationships across repositories are recorded only from explicit evidence: GitHub
+  cross-references (`owner/repo#N`, URLs, `owner/repo@sha`) and dependencies the
+  repositories declare (manifests, images, submodules, API specs), each with its file and
+  line. Threads and Decisions stay within one repository (migration 0011).
+- Public repositories by default. A private repository is ingested only with an explicit
+  opt-in flag whose message states the consequence: everyone who can reach the database can
+  read that repository's issues and code. Per-user permissions (option C) stay out of scope
+  until a deployment needs them, as their own ADR.

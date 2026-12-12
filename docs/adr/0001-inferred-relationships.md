@@ -1,6 +1,6 @@
 # 0001 — Inferred relationships: whether and how to build the proposer
 
-**Status:** Proposed — awaiting owner decision
+**Status:** Accepted — 2026-12-12, by the project owner
 
 ## Facts
 
@@ -73,4 +73,27 @@ If built, the proposer must:
 
 ## Decision
 
-_Pending._
+**Accepted, 2026-12-12, by the project owner: build the proposer now, as a hybrid, behind a
+quarantine.** This departs from the recommendation (D: measure before building): the owner
+judges semantic relationship discovery one of the largest gaps and wants it built, with the
+measurement done alongside rather than first. What is kept from the recommendation is every
+safeguard on what may reach the trusted graph.
+
+1. **Generators**: deterministic rules first (option C: rare terms, error signatures, shared
+   files, identifier mentions); local embeddings as a second candidate source; a small LLM as
+   a *judge* of candidates only (option B, limited), never searching the corpus itself.
+2. **Quarantine**: every generator writes only to a `proposed_edge` table that no traversal,
+   report, MCP tool or `dg ask` reads. The owner's rule, enforced in the database: *an LLM
+   never directly inserts an unverified relationship into the trusted graph.*
+3. **Validation**: one deterministic, versioned validator is the only path to an `inferred`
+   edge: no explicit path already, verbatim quotes from both artifacts, agreement of at least
+   two independent generators, per-generator thresholds chosen from labelled precision
+   (replacing the unmeasured 0.75 once labels exist), the per-node cap, and never a Decision.
+4. **Human feedback**: by default a validated proposal still needs a reviewer to accept it;
+   a rejection suppresses the pair for every generator; promoted edges stay retractable
+   (ADR 0009).
+5. **Measurement**: each generator's precision and the prose-link recall are measured on a
+   labelled set on two repositories before any generator is enabled by default. The LLM judge
+   is off unless configured, and its cost is printed before large runs.
+
+Ingestion stays offline-reproducible: proposing is a separate command, not part of `dg ingest`.

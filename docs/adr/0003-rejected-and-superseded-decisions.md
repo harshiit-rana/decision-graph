@@ -1,6 +1,6 @@
 # 0003 — Representing rejected and superseded decisions
 
-**Status:** Proposed — awaiting owner decision
+**Status:** Accepted — 2026-12-12, by the project owner
 
 ## Facts
 
@@ -96,4 +96,18 @@ confident false statement.
 
 ## Decision
 
-_Pending._
+**Accepted, 2026-12-12, by the project owner, as part of decision lifecycle management.**
+
+1. **Prior attempts (option A)**: shipped already (#137).
+2. **Supersession, option A**: explicit reverts (`This reverts commit <sha>.`) become
+   explicit `supersedes` edges. Option B (inferring supersession from later Decisions on the
+   same files) stays out; it would be inference and belongs under ADR 0001's quarantine.
+3. **Lifecycle**: a landed Decision carries an append-only list of state events, each with
+   who, when, the rule that fired and the evidence: proposed, accepted, implemented,
+   superseded, deprecated, reversed. Only explicit signals set a state; a state with no
+   evidence is shown as "not evidenced", never guessed. These are states *of a Decision that
+   landed*, so "Decision ⇒ landed" stays true.
+4. **Rejected outcomes, option C**: a separate `declined_decision` type, built only after
+   the draft rubric is hand-checked on a sample of declined threads on two repositories
+   (#157). If the check shows the rule cannot separate project decisions from withdrawals,
+   stop at the prior-attempts view and say so.
