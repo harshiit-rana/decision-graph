@@ -317,15 +317,11 @@ def parse_codeowners(text: str) -> list[tuple[int, str, list[str]]]:
     Built and tested even though pallets/flask ships no CODEOWNERS file (issue #1),
     so the `owns` extractor no-ops there. Kept because the parser is repo-independent
     and the gap is a property of the target repo, not of the system.
+
+    Since #152 a thin view of `codeowners.parse`, the one parser: the lines GitHub would
+    apply, a line with no owners included (it un-assigns); skipped lines left out.
     """
-    rules: list[tuple[int, str, list[str]]] = []
-    for lineno, raw in enumerate(text.splitlines(), start=1):
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        pattern, owners = parts[0], [o.lstrip("@") for o in parts[1:]]
-        rules.append((lineno, pattern, owners))
-    return rules
+    from . import codeowners
+
+    return [(ln.line_number, ln.pattern, list(ln.owners))
+            for ln in codeowners.parse(text) if ln.skipped is None]

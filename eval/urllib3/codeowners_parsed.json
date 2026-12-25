@@ -1,0 +1,489 @@
+{
+  "repository": "urllib3/urllib3",
+  "source_path": ".github/CODEOWNERS",
+  "blob_sha": "8a4c410e33b39d37336ec787825ecf6ff202a819",
+  "read": "GitHub contents API, default branch, 2026-12-25 (the same blob dg_urllib3 recorded)",
+  "lines": [
+    {
+      "line_number": 4,
+      "pattern": ".github/workflows/",
+      "owners": [
+        "sethmlarson",
+        "pquentin",
+        "shazow",
+        "illia-v"
+      ],
+      "skipped": null,
+      "regex": "^\\.github/workflows/.+$"
+    },
+    {
+      "line_number": 5,
+      "pattern": ".github/CODEOWNERS",
+      "owners": [
+        "sethmlarson",
+        "pquentin",
+        "shazow",
+        "illia-v"
+      ],
+      "skipped": null,
+      "regex": "^\\.github/CODEOWNERS(?:/.*)?$"
+    },
+    {
+      "line_number": 6,
+      "pattern": "CHANGES.rst",
+      "owners": [
+        "sethmlarson",
+        "pquentin",
+        "shazow",
+        "illia-v"
+      ],
+      "skipped": null,
+      "regex": "^(?:.*/)?CHANGES\\.rst(?:/.*)?$"
+    },
+    {
+      "line_number": 7,
+      "pattern": "pyproject.toml",
+      "owners": [
+        "sethmlarson",
+        "pquentin",
+        "shazow",
+        "illia-v"
+      ],
+      "skipped": null,
+      "regex": "^(?:.*/)?pyproject\\.toml(?:/.*)?$"
+    },
+    {
+      "line_number": 8,
+      "pattern": "ci/",
+      "owners": [
+        "sethmlarson",
+        "pquentin",
+        "shazow",
+        "illia-v"
+      ],
+      "skipped": null,
+      "regex": "^(?:.*/)?ci/.+$"
+    }
+  ],
+  "pull_requests": [
+    {
+      "number": 5361,
+      "files": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "status": "owned",
+          "rule": {
+            "node_id": null,
+            "line_number": 4,
+            "pattern": ".github/workflows/"
+          },
+          "owners": [
+            "illia-v",
+            "pquentin",
+            "sethmlarson",
+            "shazow"
+          ],
+          "unnamed_owners": 0
+        },
+        {
+          "path": ".pre-commit-config.yaml",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "changelog/5360.removal.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "changelog/5361.removal.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "docs/contributing.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "docs/v2-migration-guide.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "dummyserver/app.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "dummyserver/socketserver.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "noxfile.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "owned",
+          "rule": {
+            "node_id": null,
+            "line_number": 7,
+            "pattern": "pyproject.toml"
+          },
+          "owners": [
+            "illia-v",
+            "pquentin",
+            "sethmlarson",
+            "shazow"
+          ],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/_base_connection.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/_collections.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/_request_methods.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/connection.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/connectionpool.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/contrib/socks.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/fields.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/filepost.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/poolmanager.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/response.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/connection.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/request.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/retry.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/ssltransport.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/timeout.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "src/urllib3/util/url.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/contrib/emscripten/test_emscripten.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/contrib/test_socks.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/test_connectionpool.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/test_exceptions.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/test_retry.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "uv.lock",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        }
+      ],
+      "path_coverage": {
+        "files": 32,
+        "matched_by_a_rule": 2,
+        "owned": 2,
+        "unassigned": 0,
+        "no_rule_matches": 30
+      },
+      "commits_checked": 33,
+      "commits_under_revision": 33
+    },
+    {
+      "number": 5333,
+      "files": [
+        {
+          "path": "pyproject.toml",
+          "status": "owned",
+          "rule": {
+            "node_id": null,
+            "line_number": 7,
+            "pattern": "pyproject.toml"
+          },
+          "owners": [
+            "illia-v",
+            "pquentin",
+            "sethmlarson",
+            "shazow"
+          ],
+          "unnamed_owners": 0
+        }
+      ],
+      "path_coverage": {
+        "files": 1,
+        "matched_by_a_rule": 1,
+        "owned": 1,
+        "unassigned": 0,
+        "no_rule_matches": 0
+      },
+      "commits_checked": 1,
+      "commits_under_revision": 1
+    },
+    {
+      "number": 5312,
+      "files": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "status": "owned",
+          "rule": {
+            "node_id": null,
+            "line_number": 4,
+            "pattern": ".github/workflows/"
+          },
+          "owners": [
+            "illia-v",
+            "pquentin",
+            "sethmlarson",
+            "shazow"
+          ],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "changelog/5263.misc.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "changelog/5307.misc.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "changelog/5312.misc.rst",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "noxfile.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "owned",
+          "rule": {
+            "node_id": null,
+            "line_number": 7,
+            "pattern": "pyproject.toml"
+          },
+          "owners": [
+            "illia-v",
+            "pquentin",
+            "sethmlarson",
+            "shazow"
+          ],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/conftest.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/test_collections.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/test_no_ssl.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/with_dummyserver/test_no_ssl.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "test/with_dummyserver/test_socketlevel.py",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        },
+        {
+          "path": "uv.lock",
+          "status": "no_rule_matches",
+          "rule": null,
+          "owners": [],
+          "unnamed_owners": 0
+        }
+      ],
+      "path_coverage": {
+        "files": 12,
+        "matched_by_a_rule": 2,
+        "owned": 2,
+        "unassigned": 0,
+        "no_rule_matches": 10
+      },
+      "commits_checked": 12,
+      "commits_under_revision": 12
+    }
+  ],
+  "head_files": {
+    "files": 189,
+    "matched_by_a_rule": 11,
+    "matched": [
+      ".github/CODEOWNERS",
+      ".github/workflows/changelog.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/codeql.yml",
+      ".github/workflows/downstream.yml",
+      ".github/workflows/lint.yml",
+      ".github/workflows/publish.yml",
+      ".github/workflows/scorecards.yml",
+      "CHANGES.rst",
+      "ci/deploy.sh",
+      "pyproject.toml"
+    ]
+  }
+}

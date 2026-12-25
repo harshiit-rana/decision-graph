@@ -562,6 +562,33 @@ module names and 193 basenames, 13 of the basenames ambiguous (`app.py`, `__init
 48 of 1,419 commits have no login, from 21 identities, none mapped. These count names, not whether
 a reader would have typed them.
 
+### Who owns this file? (`--path FILE --owners`)
+
+```
+dg query --path pyproject.toml --owners --repo urllib3/urllib3
+```
+
+Adds a section (JSON: an optional `owners` object on the `kind: "path"` document; the manifest
+always carries it) naming who CODEOWNERS gives the file to (#152). One matcher,
+`codeowners.py`, implements GitHub's documented rules and cites them: the first of
+`.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS`; **the last matching pattern wins**; a
+pattern with no owners **un-assigns** (`unassigned`, which is not the same as `no_rule_matches`);
+gitignore-style anchoring, `*`, `**` and trailing `/`, with `docs/*` one level deep as GitHub's
+example says; case-sensitive. `!` negation, `[ ]` ranges and an escaped leading `#` don't work in
+CODEOWNERS, so those lines, and lines with an invalid owner, are recorded as skipped and never
+matched. Email owners are counted, never shown. Every file asked about is listed, owned or not, with
+"k of n files have an owner rule".
+
+Owners as of when: TraceMind records one revision, the file the `codeowners` resource read from the
+default branch, and the answer names it (path, blob sha, when it was read). With a clone, it also
+says whether that revision is the one at HEAD, when it came into force and was replaced (first-parent
+history, tree diffs only), and how many of the path's commits were made while it was in force; a
+change made under another revision gets `owners_revision_differs`, because that revision's rules are
+not recorded. GitHub drops an owner without write access; that is not checked. Rules recorded before
+#152 (when a line with no owners was dropped) name no one (`codeowners_read_by_old_parser`) until the
+`codeowners` resource is ingested again. urllib3's file (5 rules, deploy and config paths only) is
+parsed in `eval/urllib3/codeowners_parsed.json`; flask has none.
+
 ### Everything at once, for an agent (`dg context`)
 
 ```
@@ -622,10 +649,13 @@ server serves the same document as the tool `manifest` (`paths: [...]`) and the 
   changed the path, in #137's shape (how it ended, never why), with the `implements` and
   `modifies` edges and their tiers in `via`;
 - `reviewers`: the logins `reviewed` edges name on those Decisions and attempts. Names only;
-- `owners`: how many CODEOWNERS rules are recorded. No owner is named: matching a path to the rule
-  that governs it is #152, not built yet (flask has no CODEOWNERS file at all);
-- `missing`: the path document's `gaps`, then `no_codeowners_recorded` or `owners_not_resolved`,
-  `no_review_recorded` and `no_failed_attempt_found`.
+- `owners`: who CODEOWNERS names for the path, by the last matching rule (#152, see "Who owns
+  this file?" below); for a directory, every file the record holds under it. The document's
+  `owners_coverage` counts, across the request, how many files have an owner rule;
+- `missing`: the path document's `gaps`, then the owners codes (`no_codeowners_recorded`,
+  `codeowners_read_by_old_parser`, `no_owner_rule_matches`, `codeowners_rules_skipped`,
+  `owners_revision_not_checked`, `owners_revision_differs`), `no_review_recorded` and
+  `no_failed_attempt_found`.
 
 The order is mechanical: attribution and evidence tier, then the newest commit on the path, then
 file overlap. `--max-decisions`, `--max-attempts`, `--max-paths` and `--max-quote-chars` cut each

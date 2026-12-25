@@ -390,6 +390,11 @@ V1_FIELDS = frozenset({
     "rules_recorded", "owners", "decision_node_ids", "attempt_node_ids", "missing",
     # Added within v1 by #207: a dotted module or file name resolved to one path, and by which rule.
     "name_resolution", "resolved_path", "resolver",
+    # Added within v1 by #152: who CODEOWNERS names for a path, by the last matching rule.
+    "rules_skipped", "revision", "source_path", "blob_sha", "read_at", "in_force_from",
+    "in_force_until", "commits_checked", "commits_under_revision", "status", "pattern",
+    "line_number", "unnamed_owners", "path_coverage", "matched_by_a_rule", "owned", "unassigned",
+    "no_rule_matches", "owners_coverage",
 })
 
 

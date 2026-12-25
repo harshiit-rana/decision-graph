@@ -19,6 +19,7 @@ from typing import Any
 
 import psycopg
 
+from . import codeowners as codeowners_mod
 from . import db, refs, threads
 from .config import Settings
 from .github import GitHubClient, parse_ts
@@ -1092,7 +1093,7 @@ def extract_workflow(ctx: Context, payload: dict[str, Any]) -> int:
 # CODEOWNERS  —  no-op on pallets/flask (issue #1)
 # ---------------------------------------------------------------------------
 
-CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+CODEOWNERS_PATHS = codeowners_mod.LOCATIONS
 
 
 def extract_codeowners(ctx: Context) -> bool:
@@ -1103,6 +1104,12 @@ def extract_codeowners(ctx: Context) -> bool:
     parser is still built and exercised by unit tests because the gap belongs to the
     target repo, not the system. Consequence for §9: the evaluation set cannot include
     ownership queries against flask.
+
+    Since #152 every rule line is recorded, in `codeowners.parse`'s terms: a line with no
+    owners (it un-assigns) and a line GitHub skips (`raw.skipped`, never matched) included.
+    Email owners are counted in `raw.email_owners` and never become person nodes. A scope row
+    this read did not produce is marked `raw.superseded`, and an `owns` edge it did not produce
+    ends (`valid_to`): what the file says now replaces what it said, and the old rows stay.
     """
     import base64
 
@@ -1110,24 +1117,41 @@ def extract_codeowners(ctx: Context) -> bool:
         payload = ctx.client.get(f"/repos/{ctx.settings.target_repo}/contents/{path}")
         if payload is None:
             continue
+        if (payload.get("size") or 0) >= codeowners_mod.MAX_BYTES:
+            # GitHub does not load a file of 3 MB or more; neither do we.
+            log.warning("%s is %s bytes; GitHub ignores CODEOWNERS of 3 MB or more", path,
+                        payload.get("size"))
+            ctx.stats.note_skip("codeowners_over_3mb")
+            _supersede_codeowners(ctx, set(), set())
+            return True
 
         content = base64.b64decode(payload.get("content", "")).decode("utf-8", "replace")
-        for lineno, pattern, owners in refs.parse_codeowners(content):
+        nodes: set[int] = set()
+        edges: set[int] = set()
+        for line in codeowners_mod.parse(content):
             scope_id = ctx.node(
                 node_type="codeowners_scope",
-                external_id=f"{path}:{lineno}",
-                title=pattern,
+                external_id=f"{path}:{line.line_number}",
+                title=line.pattern,
+                raw={"rule_format": codeowners_mod.RULE_FORMAT, "owners": len(line.owners),
+                     "email_owners": line.email_owners, "skipped": line.skipped},
             )
+            nodes.add(scope_id)
             db.upsert_detail(
                 ctx.conn,
                 "codeowners_scope",
                 scope_id,
-                path_pattern=pattern,
+                path_pattern=line.pattern,
                 source_path=path,
                 source_sha=payload.get("sha"),
-                line_number=lineno,
+                line_number=line.line_number,
             )
-            for owner in owners:
+            if line.skipped:
+                ctx.stats.note_skip(f"codeowners_line_{line.skipped}")
+                continue
+            for owner in line.owners:
+                if codeowners_mod.is_email(owner):
+                    continue  # counted on the scope row; never a person node
                 if "/" in owner:  # org/team
                     org, slug = owner.split("/", 1)
                     owner_id = ctx.node(
@@ -1137,18 +1161,40 @@ def extract_codeowners(ctx: Context) -> bool:
                 else:
                     owner_id = upsert_person(ctx, {"login": owner})
                 if owner_id:
-                    ctx.edge(
+                    edge_id = ctx.edge(
                         src=owner_id,
                         dst=scope_id,
                         edge_type="owns",
                         extractor="codeowners_parse",
-                        source_ref=f"{path}:{lineno}",
+                        source_ref=f"{path}:{line.line_number}",
                     )
+                    if edge_id:
+                        edges.add(edge_id)
+        _supersede_codeowners(ctx, nodes, edges)
         return True
 
     log.info("no CODEOWNERS file in %s — `owns` extractor no-ops", ctx.settings.target_repo)
     ctx.stats.note_skip("codeowners_absent")
+    _supersede_codeowners(ctx, set(), set())
     return False
+
+
+def _supersede_codeowners(ctx: Context, nodes: set[int], edges: set[int]) -> None:
+    """Rules and owners this read did not produce stop being current (#152)."""
+    ctx.conn.execute(
+        """
+        UPDATE node SET raw = COALESCE(raw, '{}'::jsonb) || '{"superseded": true}'::jsonb
+         WHERE repo_node_id = %s AND node_type = 'codeowners_scope' AND id <> ALL(%s)
+           AND COALESCE(raw ->> 'superseded', 'false') <> 'true'
+        """, (ctx.repo_node_id, sorted(nodes)))
+    ctx.conn.execute(
+        """
+        UPDATE edge SET valid_to = clock_timestamp()  -- after valid_from even in one transaction
+         WHERE edge_type = 'owns' AND valid_to IS NULL AND retracted_at IS NULL
+           AND id <> ALL(%s)
+           AND dst_node_id IN (SELECT id FROM node WHERE repo_node_id = %s
+                                  AND node_type = 'codeowners_scope')
+        """, (sorted(edges), ctx.repo_node_id))
 
 
 def extract_wiki(ctx: Context) -> bool:

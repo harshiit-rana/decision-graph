@@ -273,6 +273,12 @@ def main(argv: list[str] | None = None) -> int:
         "identities that map to no GitHub login are counted, never shown",
     )
     parser.add_argument(
+        "--owners", action="store_true",
+        help="with --path: add who CODEOWNERS names for the file, or for each file under a "
+        "directory, by the last matching rule (#152), and which revision of CODEOWNERS answered. "
+        "A file no rule matches is listed as such",
+    )
+    parser.add_argument(
         "--mode", choices=[*(m.value for m in Mode), ATTEMPTS, LOOKUP], default=Mode.WHY.value,
         help="why: what led to this; impact: what it affects; attempts: earlier issues and "
         "pull requests on this that ended without landing, and how each ended; lookup: which "
@@ -360,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
         return _main_path(args, as_json, fail, dsn)
     if args.authored:
         return fail("--authored counts a file's surviving lines; it needs --path FILE")
+    if args.owners:
+        return fail("--owners names who CODEOWNERS gives a path to; it needs --path")
 
     try:
         # Every bad argument here produces a sentence; a timestamp used to produce a
@@ -540,18 +548,20 @@ def path_argument_error(args) -> str | None:
 
 def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_all: bool,
                   quotes: str, command: str = "query",
-                  authored_checkout=None) -> tuple[dict, int]:
+                  authored_checkout=None, owners: bool = False) -> tuple[dict, int]:
     """The JSON for `--path`, and its exit code. `dg context --path` calls this too, so the two
     can't disagree. Raises path_query.PathError with the sentence for an unusable path, and
     line_query.LineError for an unusable `--authored` checkout."""
     _r, doc, code = path_result_document(conn, path, repo_node_id=repo_node_id, depth=depth,
                                          max_paths=max_paths, list_all=list_all, quotes=quotes,
-                                         command=command, authored_checkout=authored_checkout)
+                                         command=command, authored_checkout=authored_checkout,
+                                         owners=owners)
     return doc, code
 
 
 def path_result_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_all: bool,
-                         quotes: str, command: str = "query", authored_checkout=None):
+                         quotes: str, command: str = "query", authored_checkout=None,
+                         owners: bool = False):
     """(path_query.Result, its JSON, exit code): `path_document` with the Result kept, for the
     pre-edit manifest (#178), which needs the commits the document only counts."""
     from . import path_query
@@ -565,7 +575,15 @@ def path_result_document(conn, path: str, *, repo_node_id, depth: int, max_paths
     }
     if auth is not None:
         request["authored"] = True
+    if owners:
+        request["owners"] = True
     doc = path_query.document(conn, r, list_all=list_all, quotes=quotes, request=request)
+    if owners:
+        from . import manifest
+
+        doc["owners"] = manifest.owners(conn, r)
+        # The rules it names are rows read: provenance is recomputed to list them (#176).
+        doc["provenance"] = contract.provenance(conn, doc, request)
     if auth is not None:
         from . import authored
 
@@ -602,6 +620,9 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
                         "without a line")
         if args.all:
             return fail("--all lists the commits without a Decision; a line has one commit")
+        if args.owners:
+            return fail("--owners names who CODEOWNERS gives a path to; give --path FILE "
+                        "without a line")
         return _main_line(args, spec, as_json, fail, dsn)
     conn = db.connect(dsn)
     try:
@@ -616,7 +637,7 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
                 doc, code = path_document(conn, args.path, repo_node_id=repo_node_id,
                                           depth=args.depth, max_paths=args.max_paths,
                                           list_all=args.all, quotes=args.quotes,
-                                          authored_checkout=checkout)
+                                          authored_checkout=checkout, owners=args.owners)
                 print(contract.dumps(doc))
                 return code
             r = path_query.query(conn, args.path, repo_node_id=repo_node_id,
@@ -625,6 +646,12 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
         except (path_query.PathError, line_query.LineError) as exc:
             return fail(str(exc))
         path_query.render_text(conn, r, list_all=args.all, verbose=args.verbose)
+        if args.owners:
+            from . import codeowners, manifest
+
+            for line in codeowners.render_lines(manifest.owners(conn, r)):
+                print(line)
+            print()
         if auth is not None:
             from . import authored
 

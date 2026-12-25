@@ -2079,6 +2079,17 @@
         "name_resolution": {
           "$ref": "#/$defs/path_name_resolution",
           "description": "Optional within v1 (added by #207): present only when the query was a name resolved to a path."
+        },
+        "owners": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/manifest_owners"
+            }
+          ],
+          "description": "Optional within v1 (#152). Present only with `--owners`."
         }
       }
     },
@@ -3456,7 +3467,7 @@
     "manifest_owners": {
       "type": "object",
       "additionalProperties": false,
-      "description": "What CODEOWNERS rules are recorded. `owners` stays empty until #152 matches a path to its governing rule.",
+      "description": "Who CODEOWNERS names for the path (#152). When `resolved`, every path in `paths` carries the last matching rule, and `revision` says which file revision answered; otherwise `owners` is empty and `reason` says why.",
       "required": [
         "resolved",
         "rules_recorded",
@@ -3476,17 +3487,38 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Every name given across `paths`, sorted."
         },
         "reason": {
           "enum": [
             "no_codeowners_recorded",
-            "owners_not_resolved"
+            "owners_not_resolved",
+            "owners_resolved",
+            "codeowners_read_by_old_parser",
+            "codeowners_revisions_mixed"
           ]
         },
         "detail": {
           "type": "string",
           "description": "Fixed system text for the reason."
+        },
+        "rules_skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Lines in syntax GitHub skips (negation, character ranges, an escaped leading #, an invalid owner): recorded, never matched."
+        },
+        "revision": {
+          "$ref": "#/$defs/codeowners_revision"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/codeowners_path"
+          }
+        },
+        "path_coverage": {
+          "$ref": "#/$defs/codeowners_coverage"
         }
       }
     },
@@ -3514,7 +3546,13 @@
             "no_codeowners_recorded",
             "owners_not_resolved",
             "no_review_recorded",
-            "no_failed_attempt_found"
+            "no_failed_attempt_found",
+            "codeowners_read_by_old_parser",
+            "codeowners_revisions_mixed",
+            "no_owner_rule_matches",
+            "codeowners_rules_skipped",
+            "owners_revision_not_checked",
+            "owners_revision_differs"
           ],
           "description": "The path document's gap codes, then the manifest's own."
         },
@@ -3838,6 +3876,17 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        },
+        "owners_coverage": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/codeowners_coverage"
+            }
+          ],
+          "description": "Optional within v1 (#152). Across the request, each file once: how many have an owner rule. Null when no entry's owners could be resolved."
         }
       }
     },
@@ -3926,6 +3975,181 @@
         "rule": {
           "type": "string",
           "description": "The resolver's fixed rule, as a sentence."
+        }
+      }
+    },
+    "codeowners_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which CODEOWNERS revision answered (#152): the file and blob read at ingestion, the only one recorded, and, when TraceMind has a clone, whether it is the one at the clone's HEAD and how many of the path's commits were made while it was in force on the default branch (first-parent history, by committer date). Counts only.",
+      "required": [
+        "source_path",
+        "blob_sha",
+        "read_at",
+        "checked"
+      ],
+      "properties": {
+        "source_path": {
+          "type": "string",
+          "description": "Repository text: which CODEOWNERS file."
+        },
+        "blob_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "read_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "no_clone",
+            "clone_unreadable"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Fixed system text, or git's error."
+        },
+        "head": {
+          "type": "string"
+        },
+        "at_head": {
+          "type": "boolean"
+        },
+        "in_force_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "in_force_until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commits_checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "commits_under_revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "codeowners_path": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One path and the last CODEOWNERS rule that matches it. `unassigned`: that rule names no owner (GitHub's un-assignment). `no_rule_matches`: no rule matches; listed, never omitted, and not a statement that nobody owns the file.",
+      "required": [
+        "path",
+        "status",
+        "rule",
+        "owners",
+        "unnamed_owners"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "owned",
+            "unassigned",
+            "no_rule_matches"
+          ]
+        },
+        "rule": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "node_id",
+                "line_number",
+                "pattern"
+              ],
+              "properties": {
+                "node_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "line_number": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "Repository text."
+                }
+              }
+            }
+          ]
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Logins and org/team names the rule gives, from current `owns` edges."
+        },
+        "unnamed_owners": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Owners given by email address: counted, never shown."
+        }
+      }
+    },
+    "codeowners_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "k of n files have an owner rule (owned + unassigned); the rest match none.",
+      "required": [
+        "files",
+        "matched_by_a_rule",
+        "owned",
+        "unassigned",
+        "no_rule_matches"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched_by_a_rule": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unassigned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "no_rule_matches": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

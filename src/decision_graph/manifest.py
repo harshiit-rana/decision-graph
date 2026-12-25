@@ -15,8 +15,11 @@ function `dg query --path FILE --format json` prints from, so `lifecycle`, `file
   without landing. Read as #137 reads every attempt: how it ended, never why;
 - `reviewers`: the logins `reviewed` edges name on that work (`trace.decision_reviewers` for the
   Decisions, the same edge for the attempts). Names only, no ranking;
-- `owners`: what CODEOWNERS rules are recorded. Matching a file to the rule that governs it is
-  #152 and is not built, so no owner is ever named here; the field says which case applies;
+- `owners`: who CODEOWNERS names for the path (#152, `codeowners.owners_doc`, the one matcher):
+  for a file the file, for a directory every file the record holds under it, each with the last
+  rule that matches it (`owned`, `unassigned` by a rule naming no one, or `no_rule_matches`,
+  never omitted), and the revision of the file that answered, checked against the clone for
+  when it was in force;
 - `missing`: the path document's `gaps`, then the manifest's own fixed codes;
 - the ranking, the budget and `truncated`.
 
@@ -32,7 +35,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from . import attempts, contract, coverage, path_query, query, reasoning
+from . import attempts, codeowners, contract, coverage, path_query, query, reasoning
 from .retrieval import Candidate
 
 TIER_ORDER = {"explicit": 0, "corroborated": 1, "inferred": 2}
@@ -60,11 +63,7 @@ STATEMENTS = {
     "error": "This path could not be answered as given; `error` says why.",
 }
 MISSING = {
-    "no_codeowners_recorded": "No CODEOWNERS rule is recorded for this repository, so no owner "
-    "is named. That is not a statement that nobody owns the path.",
-    "owners_not_resolved": "CODEOWNERS rules are recorded, but matching a path to the rule that "
-    "governs it (last match wins, at the time of each change) is not built yet (#152), so no "
-    "owner is named.",
+    **codeowners.REASONS, **codeowners.MISSING,
     "no_review_recorded": "No review is recorded on the work any Decision here is credited to.",
     "no_failed_attempt_found": "No pull request that ended without merging lists a commit that "
     "changed this path. Only pull requests' own commit lists are read, so an attempt whose "
@@ -188,15 +187,18 @@ def _attempt_reviewers(conn, pr_ids: list[int]) -> dict[int, list[str]]:
     return found
 
 
-def owners(conn, repo_node_id: int | None) -> dict[str, Any] | None:
-    """What CODEOWNERS rules are recorded. No owner is named until #152 builds the matcher."""
-    if repo_node_id is None:
-        return None
-    n = conn.execute("SELECT count(*) AS n FROM node WHERE node_type = 'codeowners_scope' "
-                     "AND repo_node_id = %s", (repo_node_id,)).fetchone()["n"]
-    code = "owners_not_resolved" if n else "no_codeowners_recorded"
-    return {"resolved": False, "rules_recorded": n, "owners": [], "reason": code,
-            "detail": MISSING[code]}
+def owner_paths(r: path_query.Result) -> list[str]:
+    """The paths CODEOWNERS is asked about: every file the record holds under a directory, else
+    the path as asked (a rule applies to a path whether or not any commit touched it)."""
+    if r.match == "directory":
+        return sorted({f["path"] for f in r.files})
+    return [r.path] if r.path else []
+
+
+def owners(conn, r: path_query.Result, hist=None) -> dict[str, Any] | None:
+    """Who CODEOWNERS names for this path, by the last matching rule (#152)."""
+    times = [t.committed_at for t in r.touches + r.off_branch]
+    return codeowners.owners_doc(conn, r.repo_node_id, owner_paths(r), times, hist=hist)
 
 
 # ---------------------------------------------------------------------------
@@ -212,17 +214,16 @@ def _error_entry(text: str, message: str) -> dict[str, Any]:
             "truncated": None}
 
 
-def _entry(conn, text: str, r: path_query.Result, path_doc: dict[str, Any]) -> dict[str, Any]:
+def _entry(conn, text: str, r: path_query.Result, path_doc: dict[str, Any],
+           hist=None) -> dict[str, Any]:
     record = RECORD_BY_REFUSAL[r.refusal]
     entry = {"query": text, **{k: path_doc.get(k) for k in COPIED}, "record": record,
              "statement": STATEMENTS[record], "error": None}
     entry["decisions"] = [{"tier": _best_tier(g["result"]), "file_overlap": 1, "decision": g}
                           for g in path_doc["decisions"]]
     entry["attempts"] = file_attempts(conn, r)
-    entry["owners"] = owners(conn, r.repo_node_id)
-    missing = list(path_doc["gaps"])
-    if entry["owners"] is not None:
-        missing.append({"code": entry["owners"]["reason"], "detail": entry["owners"]["detail"]})
+    entry["owners"] = owners(conn, r, hist)
+    missing = list(path_doc["gaps"]) + codeowners.missing(entry["owners"])
     if entry["decisions"] and not any(d["reviewers"] for e in entry["decisions"]
                                       for d in e["decision"]["result"]["decisions"]):
         missing.append({"code": "no_review_recorded", "detail": MISSING["no_review_recorded"]})
@@ -312,6 +313,7 @@ def build(conn, paths: list[str], *, repo_node_id: int | None = None,
     """The manifest for `paths`, in the order given. A path that can't be answered as given is an
     entry with `record: "error"`, not a failure of the whole document."""
     entries, repos = [], set()
+    histories: dict[int | None, Any] = {}  # the clone's CODEOWNERS history, read once per repo
     for text in paths:
         try:
             # quotes "all" here: the mode is applied once, to the whole manifest, so its count
@@ -323,7 +325,7 @@ def build(conn, paths: list[str], *, repo_node_id: int | None = None,
             entries.append(_error_entry(text, str(exc)))
             continue
         repos.add(r.repo_node_id)
-        entries.append(_entry(conn, text, r, doc))
+        entries.append(_entry(conn, text, r, doc, histories))
     for e in entries:
         if e["record"] != "error":
             e["reviewers"] = _reviewers(conn, e)
@@ -344,6 +346,7 @@ def build(conn, paths: list[str], *, repo_node_id: int | None = None,
                    "max_decisions": max_decisions, "max_attempts": max_attempts},
         "truncated": totals if any(totals.values()) else None,
         "entries": entries,
+        "owners_coverage": _owners_coverage(entries),
         "caveats": list(CAVEATS),
     }
     doc = contract.finish_from_db(conn, doc, quotes, request={
@@ -354,6 +357,20 @@ def build(conn, paths: list[str], *, repo_node_id: int | None = None,
     repo = next(iter(repos)) if len(repos) == 1 else repo_node_id
     doc["coverage"] = coverage.compute(conn, start_node_ids=[], repo_node_id=repo)
     return doc
+
+
+def _owners_coverage(entries: list[dict[str, Any]]) -> dict[str, int] | None:
+    """Across the request: k of n files have an owner rule. Each file counted once; None when no
+    entry could be resolved."""
+    seen: dict[str, str] = {}
+    for e in entries:
+        o = e.get("owners")
+        if o and o["resolved"]:
+            for p in o["paths"]:
+                seen.setdefault(p["path"], p["status"])
+    if not seen:
+        return None
+    return codeowners.coverage([{"status": v} for v in seen.values()])
 
 
 def exit_code(doc: dict[str, Any]) -> int:

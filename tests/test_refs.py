@@ -211,8 +211,11 @@ class TestCodeowners(unittest.TestCase):
             ],
         )
 
-    def test_skips_blank_comment_and_ownerless_lines(self) -> None:
-        self.assertEqual(refs.parse_codeowners("# just a comment\n\n/orphan-pattern\n"), [])
+    def test_skips_blank_and_comment_lines_but_keeps_an_ownerless_one(self) -> None:
+        # #152: a pattern with no owners un-assigns (GitHub's /apps/github example), so it is
+        # a rule, not noise.
+        self.assertEqual(refs.parse_codeowners("# just a comment\n\n/orphan-pattern\n"),
+                         [(3, "/orphan-pattern", [])])
 
 
 class TestThreadKeyRanking(unittest.TestCase):

@@ -168,6 +168,31 @@ class TerminalTest(unittest.TestCase):
                 for line in out.getvalue().splitlines():
                     self.assertFalse(line.lstrip().startswith("✔ explicit"), line)
 
+    def test_the_code_owners_section_prints_paths_patterns_and_owners_as_inert_lines(self) -> None:
+        # #152: a CODEOWNERS pattern, an owner name and a path are repository text too.
+        from decision_graph import codeowners
+
+        for name, text in CORPUS:
+            with self.subTest(case=name):
+                rule = {"node_id": 1, "line_number": 2, "pattern": text}
+                doc = {"resolved": True, "rules_skipped": 1, "detail": "",
+                       "revision": {"source_path": text, "blob_sha": "b" * 40, "read_at": "t",
+                                    "checked": False, "detail": "d"},
+                       "paths": [{"path": text, "status": "owned", "rule": rule,
+                                  "owners": [text], "unnamed_owners": 1},
+                                 {"path": text, "status": "unassigned", "rule": rule,
+                                  "owners": [], "unnamed_owners": 0},
+                                 {"path": text, "status": "no_rule_matches", "rule": None,
+                                  "owners": [], "unnamed_owners": 0}],
+                       "path_coverage": {"files": 3, "matched_by_a_rule": 2, "owned": 1,
+                                         "unassigned": 1, "no_rule_matches": 1}}
+                lines = codeowners.render_lines(doc)
+                out = "\n".join(lines)
+                self.assertIsNone(UNSAFE.search(out), repr(UNSAFE.search(out)))
+                self.assertTrue(all("\n" not in ln for ln in lines))
+                for line in lines:
+                    self.assertFalse(line.lstrip().startswith("✔ explicit"), line)
+
     def test_the_menus_decision_list_prints_a_title_as_one_inert_line(self) -> None:
         for name, text in CORPUS:
             with self.subTest(case=name):
