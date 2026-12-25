@@ -505,6 +505,31 @@ Decision gets the ordinary Why refusal. `--format json` is a `kind: "line"` docu
 `merge_commit_sha` mapping (PRs come from the issues endpoint, which doesn't carry it). To ask about
 a file whose name ends in `:N`, pass the line separately: `--path 'odd:7' --line 3`.
 
+### Who wrote the lines a file has now? (`--path FILE --authored`)
+
+```
+dg query --path src/flask/app.py --authored --checkout ~/src/flask
+```
+
+Adds one section to the file's answer: how many of its surviving lines each GitHub login authored,
+by `git blame -w -M` in **your** checkout at its committed `HEAD`, honouring its
+`.git-blame-ignore-revs` (#189). It is a separate signal from the reviews and Decisions in the rest
+of the answer and is never combined with them: there is no score, weight or rank, only line counts.
+A line gets a login from its commit's GitHub author as the graph recorded it; failing that, from its
+commit's author email (as committed, without `.mailmap`) when the graph's commits with that email
+were all mapped by GitHub to the same one login (`lines_via_identity` counts those). Everything else
+is counted as unmapped, in lines and in distinct git identities, and never shown: no email or git
+author name is printed or put in the JSON. Bots (a `[bot]` login, the rule `dg report` uses) are
+counted apart from people. Not counted, with the reason: a directory, a file HEAD doesn't have, a
+shallow clone, or a checkout holding none of the graph's 50 newest commits for the repository.
+`--format json` adds an optional `authored` object to the `kind: "path"` document.
+
+On the scratch flask ingest (`dg_audit`, 15-month window, not adjudicated) against a full clone at
+`49943b5`: `src/flask/app.py` has 1,686 lines, 1,681 credited to logins (1,368 of them through the
+identity rule) and 5 unmapped from 1 identity; `src/flask/sansio/app.py` has 540 of 1,014 lines
+unmapped from 38 identities. Most lines predate the window, so the identity rule carries most of
+the credit; that rule is GitHub's own email mapping for other commits, not a fact about these ones.
+
 ### Everything at once, for an agent (`dg context`)
 
 ```

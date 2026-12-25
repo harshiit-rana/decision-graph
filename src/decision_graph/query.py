@@ -262,8 +262,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--checkout", default=None,
-        help="with a line: the git checkout to run blame in (default: the current directory). "
-        "TraceMind's own clone keeps no file contents, so blame needs yours; it reads HEAD only",
+        help="with a line or --authored: the git checkout to run blame in (default: the current "
+        "directory). TraceMind's own clone keeps no file contents, so blame needs yours; it reads "
+        "HEAD only",
+    )
+    parser.add_argument(
+        "--authored", action="store_true",
+        help="with --path FILE: add who authored the file's surviving lines, by git blame in your "
+        "checkout (#189). A separate section, never combined with reviews or Decisions; git "
+        "identities that map to no GitHub login are counted, never shown",
     )
     parser.add_argument(
         "--mode", choices=[*(m.value for m in Mode), ATTEMPTS, LOOKUP], default=Mode.WHY.value,
@@ -351,6 +358,8 @@ def main(argv: list[str] | None = None) -> int:
         return fail("give one start: a title, #number or sha, or --path FILE_OR_DIRECTORY")
     if args.path is not None:
         return _main_path(args, as_json, fail, dsn)
+    if args.authored:
+        return fail("--authored counts a file's surviving lines; it needs --path FILE")
 
     try:
         # Every bad argument here produces a sentence; a timestamp used to produce a
@@ -530,18 +539,38 @@ def path_argument_error(args) -> str | None:
 
 
 def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_all: bool,
-                  quotes: str, command: str = "query") -> tuple[dict, int]:
+                  quotes: str, command: str = "query",
+                  authored_checkout=None) -> tuple[dict, int]:
     """The JSON for `--path`, and its exit code. `dg context --path` calls this too, so the two
-    can't disagree. Raises path_query.PathError with the sentence for an unusable path."""
+    can't disagree. Raises path_query.PathError with the sentence for an unusable path, and
+    line_query.LineError for an unusable `--authored` checkout."""
     from . import path_query
 
     r = path_query.query(conn, path, repo_node_id=repo_node_id, max_depth=depth,
                          max_paths=max_paths)
-    doc = path_query.document(conn, r, list_all=list_all, quotes=quotes, request={
+    auth = _authored(conn, r, authored_checkout) if authored_checkout is not None else None
+    request = {
         "command": command, "path": path, "mode": "why", "max_depth": depth,
         "max_paths": max_paths, "all": list_all, "quotes": quotes,
-    })
+    }
+    if auth is not None:
+        request["authored"] = True
+    doc = path_query.document(conn, r, list_all=list_all, quotes=quotes, request=request)
+    if auth is not None:
+        from . import authored
+
+        doc["authored"] = authored.doc(auth)
     return doc, path_query.exit_code(r)
+
+
+def _authored(conn, r, checkout):
+    """#189: the authored-lines section for the path `r` resolved. Absent unless asked for."""
+    from . import authored
+
+    if r.match == "directory":
+        return authored.Authored(False, "not_a_file")
+    return authored.compute(conn, checkout=checkout, path=r.path or r.query,
+                            repo_node_id=r.repo_node_id)
 
 
 def _main_path(args, as_json: bool, fail, dsn: str) -> int:
@@ -554,9 +583,13 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
         spec = line_query.parse_spec(args.path, args.line)
     except line_query.LineError as exc:
         return fail(str(exc))
-    if spec is None and args.checkout is not None:
-        return fail("--checkout is for a line (--path FILE:LINE); a file's history needs no checkout")
+    if spec is None and args.checkout is not None and not args.authored:
+        return fail("--checkout is for a line (--path FILE:LINE) or --authored; a file's history "
+                    "needs no checkout")
     if spec is not None:
+        if args.authored:
+            return fail("--authored counts a whole file's surviving lines; give --path FILE "
+                        "without a line")
         if args.all:
             return fail("--all lists the commits without a Decision; a line has one commit")
         return _main_line(args, spec, as_json, fail, dsn)
@@ -567,18 +600,27 @@ def _main_path(args, as_json: bool, fail, dsn: str) -> int:
             repo_node_id = retrieval.resolve_repo(conn, args.repo)
             if repo_node_id is None:
                 return fail(f"repo {args.repo!r} has not been ingested")
+        checkout = (args.checkout or os.getcwd()) if args.authored else None
         try:
             if as_json:
                 doc, code = path_document(conn, args.path, repo_node_id=repo_node_id,
                                           depth=args.depth, max_paths=args.max_paths,
-                                          list_all=args.all, quotes=args.quotes)
+                                          list_all=args.all, quotes=args.quotes,
+                                          authored_checkout=checkout)
                 print(contract.dumps(doc))
                 return code
             r = path_query.query(conn, args.path, repo_node_id=repo_node_id,
                                  max_depth=args.depth, max_paths=args.max_paths)
-        except path_query.PathError as exc:
+            auth = _authored(conn, r, checkout) if args.authored else None
+        except (path_query.PathError, line_query.LineError) as exc:
             return fail(str(exc))
         path_query.render_text(conn, r, list_all=args.all, verbose=args.verbose)
+        if auth is not None:
+            from . import authored
+
+            for line in authored.render_lines(auth):
+                print(line)
+            print()
         return path_query.exit_code(r)
     finally:
         conn.close()

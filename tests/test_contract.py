@@ -372,6 +372,9 @@ V1_FIELDS = frozenset({
     "lifecycle", "current", "state", "not_evidenced", "evidence",
     # Added within v1 by #202: references across repositories, walked by Impact, beside Why.
     "cross_repository", "ingested", "closing_keyword", "related_elsewhere",
+    # Added within v1 by #189: authored surviving lines, a separate signal beside the evidence.
+    "authored", "lines", "people", "bots", "lines_via_identity", "unmapped", "identities",
+    "lines_commit_not_in_graph",
 })
 
 

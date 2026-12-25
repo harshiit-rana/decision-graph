@@ -2168,6 +2168,10 @@
             }
           ],
           "description": "Optional within v1 (file lifecycle). Null for a directory, a refusal, or a file no commit touched."
+        },
+        "authored": {
+          "$ref": "#/$defs/path_authored",
+          "description": "Optional within v1 (#189). Present only with `--authored`."
         }
       }
     },
@@ -3084,6 +3088,165 @@
         },
         "closing_keyword": {
           "type": "boolean"
+        }
+      }
+    },
+    "path_authored": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Issue #189: who authored a file's surviving lines, by git blame in the caller's checkout at its committed HEAD. A separate signal: never combined with reviews or Decision evidence, and no score, weight or rank is computed from it. Lists are line counts, most lines first, then login.",
+      "required": [
+        "computed",
+        "reason",
+        "label",
+        "rule",
+        "checkout_head",
+        "ignore_revs_file",
+        "lines",
+        "people",
+        "bots",
+        "unmapped",
+        "statement"
+      ],
+      "properties": {
+        "computed": {
+          "type": "boolean",
+          "description": "False with a `reason` when the lines could not be counted."
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "not_a_file",
+                "not_at_head",
+                "shallow_checkout",
+                "checkout_not_this_repository"
+              ]
+            }
+          ],
+          "description": "Why nothing was counted: a directory; no such file at HEAD; a shallow clone (blame would credit older lines to the boundary commit); or none of the graph's newest commits for this repository is in the checkout."
+        },
+        "label": {
+          "type": "string",
+          "description": "Fixed sentence: how the lines were blamed, and that the signal is separate."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Fixed sentence: the identity rule for lines whose commit carries no GitHub author in the graph."
+        },
+        "checkout_head": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The checkout's HEAD commit that was blamed."
+        },
+        "ignore_revs_file": {
+          "type": "boolean",
+          "description": "True when the checkout's .git-blame-ignore-revs was honoured."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Lines in the file at HEAD (0 when not computed)."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "login",
+              "lines",
+              "lines_via_identity"
+            ],
+            "properties": {
+              "login": {
+                "type": "string",
+                "description": "A GitHub login. Never an email or a git author name."
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Surviving lines at the checkout's HEAD whose last change is credited to this login."
+              },
+              "lines_via_identity": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Of `lines`, those credited through the identity rule (`rule`) rather than the commit's own recorded GitHub author."
+              }
+            }
+          },
+          "description": "Logins that are not bots."
+        },
+        "bots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "login",
+              "lines",
+              "lines_via_identity"
+            ],
+            "properties": {
+              "login": {
+                "type": "string",
+                "description": "A GitHub login. Never an email or a git author name."
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Surviving lines at the checkout's HEAD whose last change is credited to this login."
+              },
+              "lines_via_identity": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Of `lines`, those credited through the identity rule (`rule`) rather than the commit's own recorded GitHub author."
+              }
+            }
+          },
+          "description": "Bot logins (a `[bot]` suffix, the rule `dg report` uses), counted apart from people."
+        },
+        "unmapped": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lines",
+            "identities",
+            "lines_commit_not_in_graph"
+          ],
+          "properties": {
+            "lines": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Lines credited to no login."
+            },
+            "identities": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Distinct git identities (author emails) behind those lines. Counted, never shown."
+            },
+            "lines_commit_not_in_graph": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Of `lines`, those whose commit the graph doesn't hold (older than the ingested window, or never ingested)."
+            }
+          }
+        },
+        "statement": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fixed sentences with numbers and logins. No repository text, no email, no git author name."
         }
       }
     }
