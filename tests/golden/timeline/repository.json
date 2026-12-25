@@ -1,0 +1,384 @@
+{
+  "schema_version": 1,
+  "kind": "timeline",
+  "repository": {
+    "node_id": "node#1",
+    "type": "repository",
+    "external_id": "o/timeline",
+    "ref": "repository o/timeline",
+    "url": null,
+    "title": null,
+    "author_association": null,
+    "untrusted": true
+  },
+  "path": null,
+  "match": null,
+  "since": null,
+  "until": null,
+  "repository_text_fields": [
+    "title",
+    "excerpt",
+    "body"
+  ],
+  "found": true,
+  "events": [
+    {
+      "at": "2026-01-10T00:00:00+00:00",
+      "event": "proposed",
+      "decision_node_id": "node#2",
+      "rule": "first_opened_in_thread",
+      "detail": "the earliest issue or pull request opened in the Decision's thread; who is its author, standing is its author_association",
+      "evidence_tier": "explicit",
+      "login": "alice",
+      "standing": "MEMBER",
+      "evidence": {
+        "node_id": "node#3",
+        "type": "issue",
+        "external_id": "1",
+        "ref": "issue #1",
+        "url": "https://github.com/o/timeline/issue/1",
+        "title": "use a registry for plugins",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-01-14T00:00:00+00:00",
+      "event": "implemented",
+      "decision_node_id": "node#2",
+      "rule": "landing_merge",
+      "detail": "the earliest landing of the Decision's implementing work: a pull request's merge, by the login GitHub records as having closed the merged pull request",
+      "evidence_tier": "explicit",
+      "login": "bob",
+      "standing": "member_or_above",
+      "evidence": {
+        "node_id": "node#4",
+        "type": "pull_request",
+        "external_id": "2",
+        "ref": "pull request #2",
+        "url": "https://github.com/o/timeline/pull_request/2",
+        "title": "add a plugin registry",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-02-09T00:00:00+00:00",
+      "event": "proposed",
+      "decision_node_id": "node#5",
+      "rule": "first_opened_in_thread",
+      "detail": "the earliest issue or pull request opened in the Decision's thread; who is its author, standing is its author_association",
+      "evidence_tier": "explicit",
+      "login": "alice",
+      "standing": "MEMBER",
+      "evidence": {
+        "node_id": "node#6",
+        "type": "issue",
+        "external_id": "5",
+        "ref": "issue #5",
+        "url": "https://github.com/o/timeline/issue/5",
+        "title": "load plugins from entry points",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-02-10T00:00:00+00:00",
+      "event": "implemented",
+      "decision_node_id": "node#5",
+      "rule": "landing_merge",
+      "detail": "the earliest landing of the Decision's implementing work: a pull request's merge, by the login GitHub records as having closed the merged pull request",
+      "evidence_tier": "explicit",
+      "login": "bob",
+      "standing": "member_or_above",
+      "evidence": {
+        "node_id": "node#7",
+        "type": "pull_request",
+        "external_id": "6",
+        "ref": "pull request #6",
+        "url": "https://github.com/o/timeline/pull_request/6",
+        "title": "entry point plugins",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-02-10T00:00:00+00:00",
+      "event": "superseded",
+      "decision_node_id": "node#2",
+      "rule": "superseding_phrase",
+      "detail": "another Decision that landed later, one of whose thread's issues or pull requests says \"supersedes #N\" or \"replaces #N\" naming this Decision's thread; when is that Decision's landing, who wrote the phrase",
+      "evidence_tier": "explicit",
+      "login": "alice",
+      "standing": "MEMBER",
+      "evidence": {
+        "node_id": "node#7",
+        "type": "pull_request",
+        "external_id": "6",
+        "ref": "pull request #6",
+        "url": "https://github.com/o/timeline/pull_request/6",
+        "title": "entry point plugins",
+        "excerpt": "replaces #2",
+        "author_association": "MEMBER",
+        "untrusted": false
+      },
+      "superseded_by": [
+        {
+          "node_id": "node#5",
+          "type": "decision",
+          "external_id": "thread:R:issue-5",
+          "ref": "decision",
+          "url": null,
+          "title": "load plugins from entry points",
+          "author_association": null,
+          "untrusted": true
+        }
+      ]
+    },
+    {
+      "at": "2026-02-19T00:00:00+00:00",
+      "event": "proposed",
+      "decision_node_id": "node#8",
+      "rule": "first_opened_in_thread",
+      "detail": "the earliest issue or pull request opened in the Decision's thread; who is its author, standing is its author_association",
+      "evidence_tier": "explicit",
+      "login": "alice",
+      "standing": "MEMBER",
+      "evidence": {
+        "node_id": "node#9",
+        "type": "issue",
+        "external_id": "7",
+        "ref": "issue #7",
+        "url": "https://github.com/o/timeline/issue/7",
+        "title": "cache plugin lookups",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-02-21T00:00:00+00:00",
+      "event": "implemented",
+      "decision_node_id": "node#8",
+      "rule": "landing_merge",
+      "detail": "the earliest landing of the Decision's implementing work: a pull request's merge, by the login GitHub records as having closed the merged pull request",
+      "evidence_tier": "explicit",
+      "login": "bob",
+      "standing": "member_or_above",
+      "evidence": {
+        "node_id": "node#10",
+        "type": "pull_request",
+        "external_id": "8",
+        "ref": "pull request #8",
+        "url": "https://github.com/o/timeline/pull_request/8",
+        "title": "cache lookups",
+        "author_association": "MEMBER",
+        "untrusted": false
+      }
+    },
+    {
+      "at": "2026-03-01T00:00:00+00:00",
+      "event": "reversed",
+      "decision_node_id": "node#8",
+      "rule": "revert_trailer",
+      "detail": "a commit on the default branch whose message says \"This reverts commit <full sha>.\" naming one of this Decision's own commits; who is its author",
+      "evidence_tier": "explicit",
+      "login": "bob",
+      "standing": null,
+      "evidence": {
+        "node_id": "node#11",
+        "type": "commit",
+        "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "commit aaaaaaa",
+        "url": "https://github.com/o/timeline/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "title": "Revert \"cache lookups\"",
+        "excerpt": "This reverts commit 8888888888888888888888888888888888888888.",
+        "author_association": null,
+        "untrusted": true
+      }
+    }
+  ],
+  "chains": [
+    {
+      "decisions": [
+        {
+          "node_id": "node#2",
+          "type": "decision",
+          "external_id": "thread:R:issue-1",
+          "ref": "decision",
+          "url": null,
+          "title": "use a registry for plugins",
+          "author_association": null,
+          "untrusted": true
+        },
+        {
+          "node_id": "node#5",
+          "type": "decision",
+          "external_id": "thread:R:issue-5",
+          "ref": "decision",
+          "url": null,
+          "title": "load plugins from entry points",
+          "author_association": null,
+          "untrusted": true
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "decision": {
+        "node_id": "node#2",
+        "type": "decision",
+        "external_id": "thread:R:issue-1",
+        "ref": "decision",
+        "url": null,
+        "title": "use a registry for plugins",
+        "author_association": null,
+        "untrusted": true
+      },
+      "attribution": null,
+      "computed": true,
+      "current": "superseded",
+      "not_evidenced": [
+        {
+          "state": "accepted",
+          "detail": "No APPROVED review on the thread's pull requests is by a reviewer with standing by the closer rule. Accepted labels are not read: the graph does not record who applied a label."
+        },
+        {
+          "state": "deprecated",
+          "detail": "Not checked: the only evidence this state accepts (a deprecation label and who applied it, a DeprecationWarning added in a diff, a CHANGELOG line) is not in the graph."
+        },
+        {
+          "state": "reversed",
+          "detail": "No commit on the default branch says \"This reverts commit <sha>.\" about one of this Decision's commits."
+        }
+      ]
+    },
+    {
+      "decision": {
+        "node_id": "node#5",
+        "type": "decision",
+        "external_id": "thread:R:issue-5",
+        "ref": "decision",
+        "url": null,
+        "title": "load plugins from entry points",
+        "author_association": null,
+        "untrusted": true
+      },
+      "attribution": null,
+      "computed": true,
+      "current": "implemented",
+      "not_evidenced": [
+        {
+          "state": "accepted",
+          "detail": "No APPROVED review on the thread's pull requests is by a reviewer with standing by the closer rule. Accepted labels are not read: the graph does not record who applied a label."
+        },
+        {
+          "state": "superseded",
+          "detail": "No explicit supersedes edge, and no later Decision's thread says \"supersedes #N\" or \"replaces #N\" about this one."
+        },
+        {
+          "state": "deprecated",
+          "detail": "Not checked: the only evidence this state accepts (a deprecation label and who applied it, a DeprecationWarning added in a diff, a CHANGELOG line) is not in the graph."
+        },
+        {
+          "state": "reversed",
+          "detail": "No commit on the default branch says \"This reverts commit <sha>.\" about one of this Decision's commits."
+        }
+      ]
+    },
+    {
+      "decision": {
+        "node_id": "node#8",
+        "type": "decision",
+        "external_id": "thread:R:issue-7",
+        "ref": "decision",
+        "url": null,
+        "title": "cache plugin lookups",
+        "author_association": null,
+        "untrusted": true
+      },
+      "attribution": null,
+      "computed": true,
+      "current": "reversed",
+      "not_evidenced": [
+        {
+          "state": "accepted",
+          "detail": "No APPROVED review on the thread's pull requests is by a reviewer with standing by the closer rule. Accepted labels are not read: the graph does not record who applied a label."
+        },
+        {
+          "state": "superseded",
+          "detail": "No explicit supersedes edge, and no later Decision's thread says \"supersedes #N\" or \"replaces #N\" about this one."
+        },
+        {
+          "state": "deprecated",
+          "detail": "Not checked: the only evidence this state accepts (a deprecation label and who applied it, a DeprecationWarning added in a diff, a CHANGELOG line) is not in the graph."
+        }
+      ]
+    }
+  ],
+  "refusal": null,
+  "gaps": [
+    {
+      "code": "deprecated_not_checked",
+      "detail": "Not checked: the only evidence this state accepts (a deprecation label and who applied it, a DeprecationWarning added in a diff, a CHANGELOG line) is not in the graph."
+    },
+    {
+      "code": "commits_without_decision_not_placed",
+      "detail": "For a whole repository, commits that reach no Decision are not placed on the timeline; `dg timeline --path` shows them for a path, and `dg report` counts them."
+    },
+    {
+      "code": "outside_window",
+      "detail": "Nothing older than the ingested window is in the record: the earliest event shown is the earliest the graph holds, not the beginning."
+    }
+  ],
+  "caveats": [
+    "Explicit signals only, each with its rule. A state shown as not evidenced was not found in the record; it is not a statement that it did not happen.",
+    "Decision events are tier explicit: ADR 0003 lets only an explicit signal set a state, and each event names the rule that fired.",
+    "Quoted text is what was said, as the record holds it; it is not offered as the reason."
+  ],
+  "quotes": {
+    "mode": "all",
+    "suppressed": 0
+  },
+  "coverage": {
+    "repository": {
+      "name": "o/timeline",
+      "window_floor": null,
+      "ingested_through": null,
+      "last_ingested_at": null,
+      "last_run_status": null,
+      "last_run_note": null,
+      "resources": {}
+    },
+    "checks": [
+      {
+        "subject": "repository",
+        "status": "unknown",
+        "reason": "no_ingestion_record",
+        "detail": "The database has no ingestion cursor for this repository, so completeness can't be stated."
+      }
+    ]
+  },
+  "provenance": {
+    "request": {
+      "command": "timeline"
+    },
+    "engine": "(fixed)",
+    "used": {
+      "nodes": [
+        "node#1",
+        "node#3",
+        "node#4",
+        "node#2",
+        "node#6",
+        "node#7",
+        "node#5",
+        "node#9",
+        "node#10",
+        "node#8",
+        "node#11"
+      ],
+      "edges": []
+    }
+  }
+}

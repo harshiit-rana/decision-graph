@@ -395,6 +395,8 @@ V1_FIELDS = frozenset({
     "in_force_until", "commits_checked", "commits_under_revision", "status", "pattern",
     "line_number", "unnamed_owners", "path_coverage", "matched_by_a_rule", "owned", "unassigned",
     "no_rule_matches", "owners_coverage",
+    # Added within v1 by #215 (kind "timeline"): the recorded history in order, with chains.
+    "since", "until", "chains", "superseded_by",
 })
 
 

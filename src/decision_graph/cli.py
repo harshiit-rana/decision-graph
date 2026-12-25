@@ -1276,6 +1276,12 @@ def cmd_export(args: argparse.Namespace, extra: list[str]) -> int:
     return adr_export.main(rest)
 
 
+def cmd_timeline(args: argparse.Namespace, extra: list[str]) -> int:
+    from . import timeline
+
+    return timeline.main(_forwarded(args, extra))
+
+
 def cmd_context(args: argparse.Namespace, extra: list[str]) -> int:
     from . import context
 
@@ -1598,6 +1604,14 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("format", choices=["adr"])
     ex.add_argument("ref", nargs="?")
     ex.set_defaults(fn=cmd_export, passthrough=True, forward_all=True)
+
+    tl = sub.add_parser(
+        "timeline",
+        help="the history in order: what was proposed, landed, superseded and reversed (#215)",
+        epilog="dg timeline [--repo owner/name] [--path P] [--since DATE] [--until DATE] "
+               "[--format text|md|json|html] [--output FILE]",
+    )
+    tl.set_defaults(fn=cmd_timeline, passthrough=True, forward_all=True)
 
     ro = sub.add_parser(
         "roles",

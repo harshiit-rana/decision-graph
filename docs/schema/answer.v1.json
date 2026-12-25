@@ -29,6 +29,9 @@
       "$ref": "#/$defs/manifest_document"
     },
     {
+      "$ref": "#/$defs/timeline_document"
+    },
+    {
       "$ref": "#/$defs/error_document"
     }
   ],
@@ -4150,6 +4153,529 @@
         "no_rule_matches": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "timeline_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "#215: the node an event cites, as `node`, plus the exact text a rule matched.",
+      "required": [
+        "node_id",
+        "type",
+        "external_id",
+        "ref",
+        "url",
+        "title",
+        "author_association",
+        "untrusted"
+      ],
+      "properties": {
+        "node_id": {
+          "type": "integer",
+          "description": "Primary key in this database. Stable only within one database."
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "issue, pull_request, commit, decision, person, release, repository, comment, file, external_ref. An external_ref is a stub for an artifact in a repository this database has not ingested (#202): coordinates only, no title, never fetched."
+        },
+        "external_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The identifier outside this database: an issue/PR number, a commit sha, or a Decision's thread key."
+        },
+        "ref": {
+          "type": "string",
+          "description": "How a person names it, e.g. `issue #5895`. A Decision is always `decision`: its thread key names the cluster, not the work."
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Repository-authored. Untrusted."
+        },
+        "author_association": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GitHub's word for how the author stands to the project (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE...). Null when unknown: GitHub records it for issues, pull requests and comments, not commits or releases, and a Decision's title is copied from its issue."
+        },
+        "untrusted": {
+          "type": "boolean",
+          "description": "True unless author_association is OWNER, MEMBER or COLLABORATOR. Unknown is untrusted. Advisory: a client model can still follow injected text from either kind of author."
+        },
+        "suppressed": {
+          "type": "boolean",
+          "description": "Present and true when `--quotes maintainers` removed this object's text."
+        },
+        "evidence_changed": {
+          "$ref": "#/$defs/evidence_changed",
+          "description": "Optional within v1 (added by #180): present only when the body changed."
+        },
+        "committed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "excerpt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Present when the rule matched text: the exact revert trailer or superseding phrase. What was said, not the reason. Repository-authored. Untrusted."
+        }
+      }
+    },
+    "timeline_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "#215: one row of the timeline, oldest first. A Decision state event (#205), a file event (#193, `--path FILE`), or a run of commits that reach no Decision (`--path`).",
+      "required": [
+        "at",
+        "event",
+        "decision_node_id",
+        "rule",
+        "detail",
+        "evidence_tier",
+        "evidence"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "event": {
+          "enum": [
+            "proposed",
+            "accepted",
+            "implemented",
+            "superseded",
+            "deprecated",
+            "reversed",
+            "added",
+            "renamed",
+            "deleted",
+            "commits_without_decision"
+          ]
+        },
+        "decision_node_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The Decision a state event belongs to; null for file events and gap rows."
+        },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "approving_review_with_standing",
+            "explicit_supersedes_edge",
+            "first_opened_in_thread",
+            "landing_commit",
+            "landing_merge",
+            "revert_of_revert",
+            "revert_trailer",
+            "superseding_phrase",
+            "git_exact_rename",
+            "git_recorded_change",
+            null
+          ],
+          "description": "The rule that set the event; null for a gap row."
+        },
+        "detail": {
+          "type": "string",
+          "description": "What the rule requires, or what a gap row is, in words."
+        },
+        "evidence_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "explicit",
+            "corroborated",
+            "inferred",
+            null
+          ],
+          "description": "Decision events are always explicit (ADR 0003: only explicit signals set a state). File events carry their edge's tier. Null for a gap row."
+        },
+        "evidence": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/timeline_evidence"
+            }
+          ],
+          "description": "The node the event cites; null for a gap row (its commits are listed)."
+        },
+        "login": {
+          "type": "string",
+          "description": "State events: the actor's GitHub login."
+        },
+        "standing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "State events: as in lifecycle_event."
+        },
+        "superseded_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "Superseded events: the Decisions whose thread holds the superseding artifact. Empty when it is in no Decision's thread (said in gaps)."
+        },
+        "edge_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "File events: the modifies or renamed_from edge."
+        },
+        "file_node_id": {
+          "type": "integer"
+        },
+        "old_file_node_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "attribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "own_thread",
+            "other_thread",
+            "inferred",
+            null
+          ],
+          "description": "File events: the commit's best attribution, as in kind path."
+        },
+        "decision_node_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "File events: every Decision the commit's own Why answer reaches."
+        },
+        "through": {
+          "$ref": "#/$defs/timestamp",
+          "description": "Gap rows: the last commit's time."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Gap rows: how many commits."
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_evidence"
+          },
+          "description": "Gap rows: the commits, oldest first."
+        }
+      }
+    },
+    "timeline_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "#215: a Decision on the timeline, in order of its first event shown.",
+      "required": [
+        "decision",
+        "attribution",
+        "computed"
+      ],
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/node"
+        },
+        "attribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "own_thread",
+            "other_thread",
+            "inferred",
+            null
+          ],
+          "description": "`--path`: how the path's commits reach it, as in kind path. Null for a whole repository."
+        },
+        "computed": {
+          "type": "boolean",
+          "description": "False when the lifecycle pass has not run for it."
+        },
+        "reason": {
+          "enum": [
+            "not_migrated",
+            "not_run"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "current": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "proposed",
+            "accepted",
+            "implemented",
+            "superseded",
+            "deprecated",
+            "reversed",
+            null
+          ],
+          "description": "Its state at --until (or now), by lifecycle.current_of; null when none is evidenced."
+        },
+        "not_evidenced": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "detail"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "proposed",
+                  "accepted",
+                  "implemented",
+                  "superseded",
+                  "deprecated",
+                  "reversed"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Each state with no event, with what was looked for. Not a statement that it did not happen."
+        }
+      }
+    },
+    "timeline_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "`dg timeline --format json` (issue #215): the recorded history in order, every event with its evidence, rule and tier; supersession chains; what the record can't show.",
+      "required": [
+        "schema_version",
+        "kind",
+        "repository",
+        "path",
+        "match",
+        "since",
+        "until",
+        "repository_text_fields",
+        "found",
+        "events",
+        "chains",
+        "decisions",
+        "refusal",
+        "gaps",
+        "caveats",
+        "quotes",
+        "provenance",
+        "coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "timeline"
+        },
+        "repository": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/node"
+            }
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`--path` as matched; null for a whole repository."
+        },
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "file",
+            "directory",
+            null
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/timestamp",
+          "description": "No event before it is shown."
+        },
+        "until": {
+          "$ref": "#/$defs/timestamp",
+          "description": "No event after it is shown."
+        },
+        "repository_text_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "found": {
+          "type": "boolean",
+          "description": "True when at least one event is shown."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_event"
+          },
+          "description": "Oldest first."
+        },
+        "chains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decisions"
+            ],
+            "properties": {
+              "decisions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/node"
+                },
+                "description": "Each superseded by the next."
+              }
+            }
+          },
+          "description": "Supersession chains from Superseded events up to --until."
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_decision"
+          }
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "message"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "file_history_not_ingested",
+                    "no_decisions",
+                    "no_rationale_recorded",
+                    "only_off_default_branch",
+                    "path_not_in_history"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Fixed system text for the kind."
+                }
+              }
+            }
+          ]
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "detail"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "lifecycle_not_migrated",
+                  "lifecycle_not_run",
+                  "reverts_not_checked",
+                  "deprecated_not_checked",
+                  "superseded_by_no_decision",
+                  "commits_without_decision_not_placed",
+                  "file_lifecycle_file_only",
+                  "before_since",
+                  "after_until",
+                  "branch_not_checked",
+                  "commits_off_default_branch",
+                  "outside_window",
+                  "path_not_in_history",
+                  "file_history_not_ingested",
+                  "file_history_stale",
+                  "commit_files_unknown",
+                  "commits_without_decision",
+                  "decision_only_through_other_thread",
+                  "inferred_only",
+                  "renames_exact_only",
+                  "rename_chain_cut",
+                  "created_before_window"
+                ]
+              },
+              "detail": {
+                "type": "string",
+                "description": "Fixed system text, with counts."
+              }
+            }
+          }
+        },
+        "caveats": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quotes": {
+          "$ref": "#/$defs/quotes"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
         }
       }
     }

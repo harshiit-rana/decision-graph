@@ -129,6 +129,7 @@ need to type one to use the tool.
 | `dg query ... --format mermaid` | the same answer as a diagram (`dot` also available) |
 | `dg query --path src/flask/app.py` | why does this file (or directory) look the way it does? the Decisions behind the commits that touched it, newest first, and how many touched it with none |
 | `dg query --path src/flask/app.py:120` | why is this line like this? git blame in your checkout names the commit, and that commit is answered |
+| `dg timeline [--path P] [--since D] [--until D]` | the history in order: what each Decision went through (proposed, accepted, landed, superseded, reversed), supersession chains, and for a path its file events and the commits with no recorded decision; `--format text\|md\|json\|html` |
 | `dg query "..." --mode attempts` | has this been tried before? earlier issues and PRs that ended without landing, how each ended, and where the thread later landed |
 | `dg serve` / `dg-serve` | a local, read-only web page over the same JSON: search, a file's history, context pack, pre-edit manifest, report (#217) |
 | `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack`, `manifest` (+ resource `dg://manifest/{path}`) |
@@ -440,6 +441,38 @@ explicit signal sets a state. A state with none is shown as **not evidenced**, n
   28 Decisions: 28 Proposed, 25 Accepted, 28 Implemented, 1 Reversed (PR #4984, reverted by the
   squash commit of PR #5072). Four urllib3 commits carry a revert trailer; three aren't on the
   default branch, so they don't count.
+
+### The history in order (`dg timeline`, #215)
+
+`dg timeline [--repo R] [--path P] [--since DATE] [--until DATE] [--format text|md|json|html]`
+puts what the record holds in date order. It composes what other passes already store and infers
+nothing new:
+
+- **Decision events** are the lifecycle's state events (#205), each with who, when, its rule and
+  the evidence it cites. They're all tier `explicit`, because only an explicit signal sets a state.
+- **Chains.** When B's thread says it replaces A (or an explicit `supersedes` edge names A), A's
+  Superseded row is drawn with `└ superseded by B`, and a "Supersession chains" block lists
+  A → B → C. If the superseding artifact is in no Decision's thread, the row says so.
+- **Why it changed** is the evidence's own title plus the exact text the rule matched (a revert
+  trailer, a "replaces #N" phrase), labelled *what was said*. It isn't presented as the reason.
+- **`--path FILE`** adds the file's added/renamed/deleted events (#193), each with its edge's tier.
+  Each run of consecutive default-branch commits that touched the path and reach no Decision
+  becomes one row: "N commits, no recorded decision". Every run is shown: there's no length
+  cut-off for what counts as a long gap.
+- **Bounds.** `--until` leaves out every later event and gives each Decision's state as of then.
+  `--since` hides earlier rows but keeps the chain. A bare date for `--until` includes that day.
+- **Gaps are listed, not filled:** the lifecycle pass not run (or not migrated), reverts not
+  checked for lack of a clone, Deprecated never checkable, commits off the default branch, and
+  nothing older than the ingested window.
+- **Formats.** `--format json` is kind `timeline` in `docs/schema/answer.v1.json`. The HTML is
+  one self-contained file: inline style, no script, nothing fetched. `dg report` gets a Timeline
+  section from the same function.
+- **On the scratch ingests** (computed read-only; neither has the lifecycle table yet, so `dg
+  timeline` itself shows "not migrated" there until `dg init` and the pass run): urllib3
+  (`dg_urllib3`) gives 82 Decision events, including 1 Reversed (PR #4984's Decision, reverted by
+  the squash commit of PR #5072, trailer quoted) and 0 chains. flask (`dg_audit`) gives 31 events
+  and 0 chains. Zero chains means no superseding phrase or explicit edge in either window. It
+  doesn't mean nothing was superseded.
 
 ### Evidence that changed after it was read (#180)
 

@@ -40,7 +40,7 @@ from pathlib import Path
 from unittest import mock
 
 from decision_graph import (agent_instructions, attempts, cli, contract, diagram, explain, menu,
-                            query, render, report, retrieval)
+                            query, render, report, retrieval, timeline)
 from decision_graph.reasoning import Answer, Mode, NodeRef, Path as WalkPath, Step
 from decision_graph.trace import Closure, Standing
 from tests.test_contract import finished
@@ -259,9 +259,10 @@ class DiagramTest(unittest.TestCase):
         # else, so no repository text can reach it. `dg context --format` (#178) accepts only json,
         # which is `contract.dumps`, the same JSON `dg query --format json` prints.
         # cli's one `--format` is `dg report --format html|json`: the page faces the corpus in
-        # HtmlReportTest, and the JSON document in ReportJsonTest (#173).
+        # HtmlReportTest, and the JSON document in ReportJsonTest (#173). `dg timeline --format
+        # text|md|json|html` (#215) faces it in TimelineTest.
         self.assertEqual(modules_with_a_format_flag(),
-                         {"query", "agent_instructions", "context", "cli"},
+                         {"query", "agent_instructions", "context", "cli", "timeline"},
                          "a new --format flag: run its formats over the corpus here, then add it")
         import re
 
@@ -285,6 +286,103 @@ class DiagramTest(unittest.TestCase):
         drawn = diagram.emit(answer_with(text), "mermaid")
         self.assertEqual(drawn.count("%%{"), 1, "only the module's own init directive may exist")
         self.assertTrue(drawn.startswith("%%{"))
+
+
+# ---------------------------------------------------------------------------
+# `dg timeline` (#215): text, Markdown, HTML and JSON
+# ---------------------------------------------------------------------------
+
+
+def timeline_data(text: str) -> dict:
+    """A timeline with `text` in every field a stranger can write: the path, a Decision's title,
+    an evidence title, a matched excerpt, a login, a standing, and a gap row's commit title."""
+    def node(nid, kind, ext, title, url=None):
+        return contract.node_doc(nid, kind, ext, title, url)
+
+    a, b = node(1, "decision", "k1", text), node(2, "decision", "k2", text)
+    ev = {**node(3, "pull_request", "6", text, "https://github.com/a/b/pull/6"), "excerpt": text}
+    commit = {**node(4, "commit", "a" * 40, text, "https://github.com/a/b/commit/" + "a" * 40),
+              "committed_at": T}
+    return {
+        "repo_node_id": 9, "path": text, "match": "file", "since": None, "until": None, "found": True,
+        "events": [
+            {"at": T, "event": "superseded", "decision_node_id": 1, "rule": "superseding_phrase",
+             "detail": "d", "evidence_tier": "explicit", "login": text, "standing": text,
+             "evidence": ev, "superseded_by": [b]},
+            {"at": T, "event": "reversed", "decision_node_id": 2, "rule": "revert_trailer",
+             "detail": "d", "evidence_tier": "explicit", "login": text, "standing": None,
+             "evidence": {**commit, "excerpt": text}},
+            {"at": T, "event": "added", "decision_node_id": None, "decision_node_ids": [1],
+             "attribution": "own_thread", "rule": "git_recorded_change", "detail": "d",
+             "evidence_tier": "explicit", "edge_id": 5, "evidence": commit, "file_node_id": 7,
+             "old_file_node_id": None},
+            {"at": T, "through": T, "event": "commits_without_decision", "decision_node_id": None,
+             "rule": None, "detail": "d", "evidence_tier": None, "evidence": None, "count": 1,
+             "commits": [commit]},
+        ],
+        "chains": [{"decisions": [a, b]}],
+        "decisions": [{"decision": a, "attribution": "own_thread", "computed": True,
+                       "current": "superseded", "not_evidenced": []},
+                      {"decision": b, "attribution": "inferred", "computed": False,
+                       "reason": "not_run", "detail": "x"}],
+        "refusal": None, "gaps": [{"code": "outside_window", "detail": "g"}], "caveats": ["c"],
+    }
+
+
+class TimelineTest(unittest.TestCase):
+    @staticmethod
+    def text(text: str) -> str:
+        out = io.StringIO()
+        timeline.render_text(timeline_data(text), out=out)
+        return out.getvalue()
+
+    def test_text_has_no_control_escape_or_bidi_character_and_no_extra_line(self) -> None:
+        lines = len(self.text(BENIGN).splitlines())
+        for name, text in CORPUS:
+            with self.subTest(case=name):
+                drawn = self.text(text)
+                self.assertIsNone(UNSAFE.search(drawn))
+                self.assertEqual(len(drawn.splitlines()), lines, "hostile text started a line")
+
+    def test_markdown_changes_a_label_and_nothing_else(self) -> None:
+        from decision_graph.adr_export import md
+
+        benign = timeline.render_md(timeline_data(BENIGN)).replace(md(BENIGN), "")
+        for name, text in CORPUS:
+            with self.subTest(case=name):
+                drawn = timeline.render_md(timeline_data(text))
+                self.assertIsNone(UNSAFE.search(drawn))
+                self.assertEqual(drawn.replace(md(text), "") if md(text) else drawn, benign,
+                                 "hostile text added or changed Markdown outside its label")
+
+    def test_html_gains_no_element_attribute_comment_or_script(self) -> None:
+        for page in (timeline.render_html, lambda d, r: report_page(BENIGN) + timeline.section_html(d)):
+            benign = page_shape(page(timeline_data(BENIGN), BENIGN)).shape
+            for name, text in CORPUS:
+                with self.subTest(case=name):
+                    parsed = page_shape(page(timeline_data(text), text))
+                    self.assertEqual(parsed.shape, benign, "hostile text changed the page's markup")
+                    for attr, value in parsed.attrs:
+                        self.assertFalse(attr.lower().startswith("on"), attr)
+                        squeezed = re.sub(r"[\s\x00-\x1f]", "", value or "").lower()
+                        self.assertFalse(squeezed.startswith("javascript:"), f"{attr}={value!r}")
+
+    def test_json_round_trips_and_changes_nothing_else(self) -> None:
+        def document(text):
+            doc = {"schema_version": 1, "kind": "timeline", **timeline_data(text)}
+            return json.loads(contract.dumps(contract.finish(doc, {})))
+
+        def blanked(doc, text):
+            return json.loads(json.dumps(doc).replace(json.dumps(text)[1:-1], "TEXT"))
+
+        benign = blanked(document(BENIGN), BENIGN)
+        for name, text in CORPUS:
+            with self.subTest(case=name):
+                doc = document(text)
+                self.assertEqual(doc["events"][0]["evidence"]["excerpt"], text)
+                self.assertEqual(doc["decisions"][0]["decision"]["title"], text)
+                self.assertTrue(doc["events"][0]["evidence"]["untrusted"])
+                self.assertEqual(blanked(doc, text), benign)
 
 
 # ---------------------------------------------------------------------------
