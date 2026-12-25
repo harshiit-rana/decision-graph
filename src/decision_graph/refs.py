@@ -263,6 +263,48 @@ def commit_refs(text: str | None) -> set[str]:
     return set(SHA_RE.findall(text.lower()))
 
 
+# ---------------------------------------------------------------------------
+# Reverts (#205's trailer parser, moved here unchanged for #156's edges; #156's PR-body form)
+# ---------------------------------------------------------------------------
+
+# The extractor labels of #156's `supersedes` edges (reverts.py writes them).
+REVERT_EXTRACTOR = "commit_message_revert"
+PR_REVERT_EXTRACTOR = "pr_body_revert"
+REVERT_EXTRACTORS = (REVERT_EXTRACTOR, PR_REVERT_EXTRACTOR)
+
+_REVERT_RE = re.compile(r"\bThis reverts commit ([0-9a-f]{40})\b")
+# What GitHub's "Revert" button writes as the first line of the revert pull request's body. Only
+# at the start of a line, and only owner/repo#N: a bare "reverts #N" in prose is not this form.
+_PR_REVERT_RE = re.compile(rf"^[ \t]*Reverts[ \t]+{_SHORT}", re.MULTILINE)
+_FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.DOTALL | re.MULTILINE)
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+
+
+def prose(text: str | None) -> str:
+    """Text a reader sees as the author's own words: no HTML comments, no code (#59's rule)."""
+    if not text:
+        return ""
+    text = _FENCE_RE.sub("", visible(text))
+    return _INLINE_CODE_RE.sub("", text)
+
+
+def revert_targets(message: str | None) -> list[tuple[str, str]]:
+    """(full sha, the matched sentence) for each `This reverts commit <sha>` in visible prose."""
+    return [(m.group(1), m.group(0) + ".") for m in _REVERT_RE.finditer(prose(message))]
+
+
+def pr_revert_targets(body: str | None, repo: str | None) -> list[tuple[int, str]]:
+    """(number, the matched line) for each `Reverts owner/repo#N` naming `repo`, in visible prose.
+
+    Another repository's number is never read as this one's; no repo given -> nothing read.
+    """
+    if not repo:
+        return []
+    want = repo.casefold()
+    return [(int(m.group(3)), m.group(0).strip()) for m in _PR_REVERT_RE.finditer(prose(body))
+            if f"{m.group(1)}/{m.group(2)}".casefold() == want]
+
+
 def coauthors(message: str | None) -> list[tuple[str, str]]:
     if not message:
         return []

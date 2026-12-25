@@ -256,6 +256,8 @@ def canned_conflicts() -> list[dict]:
     decision = node(DECISION, "decision", "thread:30:pr-5867", "change default redirect code to 303")
     pr_a, pr_b = node(PR, "pull_request", "5898", "use 303"), node(7, "pull_request", "5867", "first try")
     issue = node(ISSUE, "issue", "5895", "change default redirect code to 303")
+    reverted = node(21, "commit", "a" * 40, "use 303")
+    reverting = node(22, "commit", "b" * 40, 'Revert "use 303"')
     return [
         c._conflict("multiple_implementers", decision, [
             c._side("credited implementer", pr_b, edge(12, "implemented_by", "explicit", early),
@@ -277,6 +279,11 @@ def canned_conflicts() -> list[dict]:
         c._conflict("implementer_not_merged", decision, [
             c._side("credited implementer, not merged", pr_b, edge(12, "implemented_by", "explicit", early),
                     {"merged": False, "merged_at": None})]),
+        c._conflict("reverted", reverted, [
+            c._side("reverted by", reverting,
+                    {**edge(16, "supersedes", "explicit", late), "extractor": "commit_message_revert",
+                     "source_ref": "b" * 40}, {"reverted_at": late}),
+            c._side("the reverted side", reverted, None, {})]),
     ]
 
 
@@ -325,6 +332,8 @@ V1_FIELDS = frozenset({
     "body", "author_association", "at", "caveat", "meaning", "strength",
     # Added within v1 by #137 (kind "attempts"). Additions are compatible.
     "attempts", "ending", "landed_in", "caveats",
+    # Added within v1 by #156 (an attempt that landed, then was reverted).
+    "reverted_by", "by", "reverted", "reverted_at", "itself_reverted_by",
     # Added within v1 by #139 (kind "lookup").
     "candidates",
     # Added within v1 by #138 (kind "context").

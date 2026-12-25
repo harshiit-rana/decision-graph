@@ -37,7 +37,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Iterable
 
-from . import refs, trace
+from . import refs, reverts, trace
+from .refs import prose, revert_targets  # noqa: F401 - moved to refs for #156; names kept here
 
 STATES = ("proposed", "accepted", "implemented", "superseded", "deprecated", "reversed")
 LABELS = {s: s.capitalize() for s in STATES}
@@ -45,7 +46,7 @@ LABELS = {s: s.capitalize() for s in STATES}
 # approving review submitted after the merge does not make a merged Decision "Accepted" again).
 _EARLY = ("proposed", "accepted")
 
-REVERT_EXTRACTOR = "commit_message_revert"  # #156's planned extractor name: Reversed, not Superseded
+REVERT_EXTRACTOR = reverts.EXTRACTOR  # #156's revert edges: Reversed, not Superseded
 
 RULES = {
     "first_opened_in_thread": "the earliest issue or pull request opened in the Decision's thread; "
@@ -91,9 +92,6 @@ CAVEAT = ("Explicit signals only, each with its rule. A state shown as not evide
           "found in the record; it is not a statement that it did not happen.")
 
 _PHRASE_RE = re.compile(r"\b(supersedes|replaces)\s+#(\d+)\b", re.IGNORECASE)
-_REVERT_RE = re.compile(r"\bThis reverts commit ([0-9a-f]{40})\b")
-_FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.DOTALL | re.MULTILINE)
-_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 
 
 @dataclass(frozen=True)
@@ -109,19 +107,6 @@ class Event:
     @property
     def key(self) -> tuple[str, str, int]:
         return (self.state, self.rule, self.evidence_node_id)
-
-
-def prose(text: str | None) -> str:
-    """Text a reader sees as the author's own words: no HTML comments, no code (#59's rule)."""
-    if not text:
-        return ""
-    text = _FENCE_RE.sub("", refs.visible(text))
-    return _INLINE_CODE_RE.sub("", text)
-
-
-def revert_targets(message: str | None) -> list[tuple[str, str]]:
-    """(full sha, the matched sentence) for each `This reverts commit <sha>` in visible prose."""
-    return [(m.group(1), m.group(0) + ".") for m in _REVERT_RE.finditer(prose(message))]
 
 
 def superseding_phrases(body: str | None) -> list[tuple[int, str]]:
@@ -181,18 +166,28 @@ SELECT e.id, e.observed_at AS at,
        CASE WHEN e.edge_type = 'supersedes' THEN e.dst_node_id ELSE e.src_node_id END AS target
   FROM edge e
  WHERE e.edge_type IN ('supersedes', 'superseded_by') AND e.tag = 'explicit'
-   AND {_CUR.format(a='e')} AND e.extractor <> %(revert)s AND e.observed_at IS NOT NULL
+   AND {_CUR.format(a='e')} AND NOT (e.extractor = ANY(%(revert)s)) AND e.observed_at IS NOT NULL
    AND (CASE WHEN e.edge_type = 'supersedes' THEN e.dst_node_id ELSE e.src_node_id END) = ANY(%(targets)s)
  ORDER BY e.observed_at, e.id
 """
 
-_REVERTS_SQL = """
-SELECT c.node_id, c.sha, c.message, c.committed_at
-  FROM commit c JOIN node n ON n.id = c.node_id
- WHERE n.repo_node_id IS NOT DISTINCT FROM %(repo)s AND c.message LIKE '%%This reverts commit %%'
-   AND c.committed_at IS NOT NULL
- ORDER BY c.committed_at, c.node_id
+# #156's edges are the one source: reverts.refresh writes them from the trailer (default branch
+# only), and this reads them back, so a Why answer's "was reverted by" and Reversed can't disagree.
+_REVERTS_SQL = f"""
+SELECT s.node_id, s.sha, s.committed_at, t.sha AS target
+  FROM edge e
+  JOIN commit s ON s.node_id = e.src_node_id
+  JOIN commit t ON t.node_id = e.dst_node_id
+  JOIN node n ON n.id = s.node_id
+ WHERE e.edge_type = 'supersedes' AND e.extractor = %(extractor)s AND {_CUR.format(a='e')}
+   AND n.repo_node_id IS NOT DISTINCT FROM %(repo)s AND s.committed_at IS NOT NULL
+ ORDER BY s.committed_at, s.node_id, t.sha
 """
+
+
+def _revert_edges(conn, repo: int | None) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        _REVERTS_SQL, {"repo": repo, "extractor": REVERT_EXTRACTOR}).fetchall()]
 
 
 @dataclass
@@ -271,7 +266,8 @@ def _implemented(conn, d: _Decision) -> list[Event]:
 
 def _superseded_by_edge(conn, d: _Decision) -> list[Event]:
     targets = sorted({d.node_id, *(a["id"] for a in d.thread), *d.own.values()})
-    rows = conn.execute(_EDGE_SUPERSEDES_SQL, {"targets": targets, "revert": REVERT_EXTRACTOR}).fetchall()
+    rows = conn.execute(_EDGE_SUPERSEDES_SQL, {"targets": targets,
+                                               "revert": list(reverts.EXTRACTORS)}).fetchall()
     own_side = set(targets)
     rows = [r for r in rows if r["by_node"] not in own_side]
     authors = _authors(conn, (r["by_node"] for r in rows))
@@ -305,13 +301,16 @@ def _superseded_by_phrase(conn, d: _Decision, others: list[_Decision]) -> list[E
     return out
 
 
-def _reversals(conn, d: _Decision, reverts: list[dict], mainline: set[str]) -> list[Event]:
-    """Reversed by `This reverts commit <sha>.`, and re-implemented by a revert of that revert."""
-    landed = [r for r in reverts if r["sha"] in mainline]
+def _reversals(conn, d: _Decision, edges: list[dict], mainline: set[str]) -> list[Event]:
+    """Reversed by `This reverts commit <sha>.`, and re-implemented by a revert of that revert.
+
+    Read from #156's `commit_message_revert` edges (one per trailer sentence naming a commit in
+    the graph); the quoted sentence is the trailer as git writes it for that target.
+    """
+    landed = [r for r in edges if r["sha"] in mainline]
     by_target: dict[str, list[tuple[dict, str]]] = {}
     for r in landed:
-        for sha, said in revert_targets(r["message"]):
-            by_target.setdefault(sha, []).append((r, said))
+        by_target.setdefault(r["target"], []).append((r, f"This reverts commit {r['target']}."))
     out: list[Event] = []
     seen: set[str] = set(d.own)
     frontier = [(sha, "reversed") for sha in d.own]
@@ -332,16 +331,16 @@ def _reversals(conn, d: _Decision, reverts: list[dict], mainline: set[str]) -> l
 
 
 def derive(conn, decision_id: int, *, mainline: set[str] | None,
-           others: list[_Decision] | None = None, reverts: list[dict] | None = None) -> list[Event]:
+           others: list[_Decision] | None = None, revert_edges: list[dict] | None = None) -> list[Event]:
     """Every event the record supports for one Decision. Deterministic for a given graph."""
     d = _read(conn, decision_id)
     events = _proposed(conn, d) + _accepted(conn, d) + _implemented(conn, d)
     events += _superseded_by_edge(conn, d)
     events += _superseded_by_phrase(conn, d, others if others is not None else [])
     if mainline is not None:
-        if reverts is None:
-            reverts = [dict(r) for r in conn.execute(_REVERTS_SQL, {"repo": d.repo}).fetchall()]
-        events += _reversals(conn, d, reverts, mainline)
+        if revert_edges is None:
+            revert_edges = _revert_edges(conn, d.repo)
+        events += _reversals(conn, d, revert_edges, mainline)
     return sorted(events, key=lambda e: (e.at, STATES.index(e.state), e.rule, e.evidence_node_id))
 
 
@@ -362,15 +361,20 @@ def refresh(conn, repo_node_id: int | None = None, *, mainline=None) -> dict[str
     read = {i: _read(conn, i) for i in ids}
     others = list(read.values())
     lines: dict[int | None, tuple[set[str] | None, dict[str, Any]]] = {}
-    reverts: dict[int | None, list[dict]] = {}
-    stats = {"decisions": len(ids), "added": 0, "retracted": 0, "reverts_checked": 0}
+    edges: dict[int | None, list[dict]] = {}
+    stats = {"decisions": len(ids), "added": 0, "retracted": 0, "reverts_checked": 0,
+             "revert_edges": 0}
+    # #156: the revert edges first, against the same default branch, then read back. For the
+    # named repository even when it has no Decision yet: Why answers read the edges too.
+    repos = {d.repo for d in others} | ({repo_node_id} if repo_node_id is not None else set())
+    for repo in sorted(repos, key=lambda r: (r is None, r or 0)):
+        lines[repo] = (mainline, {}) if mainline is not None else drift.mainline(conn, repo)
+        stats["revert_edges"] += reverts.refresh(conn, repo, mainline=lines[repo][0])["edges"]
+        edges[repo] = _revert_edges(conn, repo)
     for i in ids:
         repo = read[i].repo
-        if repo not in lines:
-            lines[repo] = (mainline, {}) if mainline is not None else drift.mainline(conn, repo)
-            reverts[repo] = [dict(r) for r in conn.execute(_REVERTS_SQL, {"repo": repo}).fetchall()]
         shas, info = lines[repo]
-        events = derive(conn, i, mainline=shas, others=others, reverts=reverts[repo])
+        events = derive(conn, i, mainline=shas, others=others, revert_edges=edges[repo])
         done = _reconcile(conn, i, events)
         stats["added"] += done["added"]
         stats["retracted"] += done["retracted"]

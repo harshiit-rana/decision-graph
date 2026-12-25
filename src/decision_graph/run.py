@@ -229,8 +229,8 @@ def _lifecycle(ctx: Context) -> None:
 
     stats = lifecycle.refresh(ctx.conn, ctx.repo_node_id)
     ctx.conn.commit()
-    log.info("lifecycle: %s Decisions, %s events added, %s retracted", stats["decisions"],
-             stats["added"], stats["retracted"])
+    log.info("lifecycle: %s Decisions, %s events added, %s retracted; %s revert edges (#156)",
+             stats["decisions"], stats["added"], stats["retracted"], stats.get("revert_edges", 0))
 
 
 def _deliveries_awaiting(conn, repo_node_id: int) -> list[tuple[str, str]]:

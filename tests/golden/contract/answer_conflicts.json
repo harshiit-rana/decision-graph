@@ -373,6 +373,61 @@
               }
             }
           ]
+        },
+        {
+          "type": "reverted",
+          "detail": "Git or GitHub records one of these as reverting the other (an explicit revert trailer or revert pull request). Both are shown; the reverted work stays on the trail.",
+          "subject": {
+            "node_id": 21,
+            "type": "commit",
+            "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "ref": "commit aaaaaaa",
+            "url": "https://github.com/pallets/flask/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "title": "use 303",
+            "author_association": null,
+            "untrusted": true
+          },
+          "sides": [
+            {
+              "label": "reverted by",
+              "node": {
+                "node_id": 22,
+                "type": "commit",
+                "external_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "ref": "commit bbbbbbb",
+                "url": "https://github.com/pallets/flask/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "title": "Revert \"use 303\"",
+                "author_association": null,
+                "untrusted": true
+              },
+              "edge": {
+                "edge_id": 16,
+                "edge_type": "supersedes",
+                "evidence_tier": "explicit",
+                "extractor": "commit_message_revert",
+                "source_ref": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "observed_at": "2026-01-25T00:00:00+00:00"
+              },
+              "facts": {
+                "reverted_at": "2026-01-25T00:00:00+00:00"
+              }
+            },
+            {
+              "label": "the reverted side",
+              "node": {
+                "node_id": 21,
+                "type": "commit",
+                "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "ref": "commit aaaaaaa",
+                "url": "https://github.com/pallets/flask/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "title": "use 303",
+                "author_association": null,
+                "untrusted": true
+              },
+              "edge": null,
+              "facts": {}
+            }
+          ]
         }
       ],
       "context": {
@@ -433,6 +488,8 @@
       "nodes": [
         7,
         9,
+        21,
+        22,
         620,
         641,
         928

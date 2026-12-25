@@ -142,7 +142,7 @@ def to_mermaid(answer: Answer) -> str:
     crossing = _crossings(answer)
     for edge_id, (src, dst, step) in edges.items():
         arrow = _MERMAID_LINK.get(step.evidence_tier, "-->")
-        verb = render.phrase(step.edge_type, True)
+        verb = render.phrase(step.edge_type, True, step.extractor)
         other = " · other thread" if edge_id in crossing else ""
         label = _escape_mermaid(f"{verb} · {step.evidence_tier}{other}")
         lines.append(f'  n{src} {arrow}|"{label}"| n{dst}')
@@ -200,7 +200,7 @@ def to_dot(answer: Answer) -> str:
 
     crossing = _crossings(answer)
     for edge_id, (src, dst, step) in edges.items():
-        verb = render.phrase(step.edge_type, True)  # graph direction; see to_mermaid
+        verb = render.phrase(step.edge_type, True, step.extractor)  # graph direction; see to_mermaid
         other = ", other thread" if edge_id in crossing else ""
         label = _escape_dot(f"{verb} ({step.evidence_tier}{other})")
         style = _DOT_STYLE.get(step.evidence_tier, "style=solid")

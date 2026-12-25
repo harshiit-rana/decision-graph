@@ -112,7 +112,7 @@ def path_doc(path: Path) -> dict[str, Any]:
                 # crosses most edges dst -> src, and a consumer can't recover that from
                 # the endpoints alone.
                 "traversed": "src_to_dst" if forward else "dst_to_src",
-                "phrase": render.phrase(step.edge_type, forward),
+                "phrase": render.phrase(step.edge_type, forward, step.extractor),
                 "evidence_tier": step.evidence_tier,
                 "tag": step.tag,
                 "extractor": step.extractor,

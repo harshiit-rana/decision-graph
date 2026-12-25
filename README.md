@@ -411,7 +411,7 @@ explicit signal sets a state. A state with none is shown as **not evidenced**, n
 | Accepted | `approving_review_with_standing` | the first APPROVED review by a reviewer with standing by the closer rule (#155) |
 | Implemented | `landing_merge` / `landing_commit` / `revert_of_revert` | the earliest landing of the implementing work; or a landed revert of the revert |
 | Superseded | `explicit_supersedes_edge` / `superseding_phrase` | an explicit `supersedes` edge (not one made from a revert); or a later Decision's thread saying "supersedes #N" / "replaces #N" about this one |
-| Reversed | `revert_trailer` | a commit on the default branch saying `This reverts commit <full sha>.` about one of the Decision's own commits |
+| Reversed | `revert_trailer` | a commit on the default branch saying `This reverts commit <full sha>.` about one of the Decision's own commits (the `commit_message_revert` edge, #156) |
 | Deprecated | none yet | the evidence it needs (who applied a label, a diff, CHANGELOG text) isn't in the graph, so it's always "not evidenced" |
 
 - **Where it shows.** A Why answer's first line gives each Decision's current state (after the
@@ -1273,6 +1273,39 @@ release notes). These count what the parser reads, not what is correct: no refer
 adjudicated, renamed repositories (`kennethreitz/requests`, `requests/requests`,
 `psf/requests`) count as different targets, and comment bodies are not read, as for same-repo
 references.
+
+### Explicit reverts (#156, ADR 0003)
+
+`git revert` writes `This reverts commit <full sha>.` into the message, and GitHub's Revert button
+writes `Reverts owner/repo#N` as the first line of the revert pull request's body. Each becomes an
+explicit `supersedes` edge from the reverting side to the reverted one:
+
+| extractor | read from | only when |
+|---|---|---|
+| `commit_message_revert` | a commit message | the reverting commit is on the default branch (the clone's HEAD), and the named full sha is a commit of this repository in the graph |
+| `pr_body_revert` | a pull request body, at the start of a line | the reverting pull request is merged, `owner/repo` is this repository, and #N is a pull request in the graph |
+
+Hidden (HTML comment), fenced and inline-code forms are not read, as for every other parser (#59).
+Nothing is inferred: no abbreviated sha, no `Revert "<title>"` subject matched to a title, no
+second sha in a hand-edited "This reverts commit X and Y.", no prose like "This reverts #N
+because ...". The pass re-reads every stored message on each `dg ingest` (with the lifecycle pass,
+after the clone is fresh), so a target that arrives later is linked then, and an edge the rule no
+longer yields is retracted with a reason. With no clone the commit form is neither added nor
+retracted.
+
+Where it shows: a Why or Impact answer, and a context pack, list a `reverted` entry under
+conflicting evidence ("reverted by: commit 8463f32 on <date> [explicit]"); a path step across
+the edge reads "reverts" / "was reverted by"; the Decision's lifecycle reads the edge as Reversed
+(#205); `--mode attempts` lists a merged pull request whose work was reverted as "landed, then
+reverted" (JSON `ending: "reverted"`, `reverted_by`). A revert never removes the reverted work
+from a trail, and is never Superseded.
+
+Counted read-only on the scratch ingests (2026-12-25, not adjudicated): urllib3 (`dg_urllib3`,
+1,419 commits) has 4 trailers, 3 of them on commits not on the default branch, so **1 edge**:
+`8463f32` (PR #5072) reverts `577193c` (PR #4984). flask (`dg_audit`, 407 commits): **0**
+trailers. Neither has a `Reverts owner/repo#N` body. These say how rare reverts are in two
+windows, not that the parser misses none: one urllib3 commit names its target by a bare sha
+without the sentence, and one names two shas ("X and Y"), of which only X is read.
 
 **No Decision nodes are created by ingestion.** Phase 1 asserts artifacts and the links
 between them; asserting that a *decision* occurred is gated by the rubric and belongs to

@@ -919,9 +919,10 @@
           "enum": [
             "unmerged",
             "not_planned",
-            "duplicate"
+            "duplicate",
+            "reverted"
           ],
-          "description": "How it ended, as the graph records it. Never why."
+          "description": "How it ended, as the graph records it. Never why. `reverted` (#156): a merged pull request that an explicit revert edge names; closed_at is then its merge."
         },
         "closed_at": {
           "$ref": "#/$defs/timestamp"
@@ -953,6 +954,13 @@
             }
           ],
           "description": "Optional within v1 (added by #155): null when GitHub named nobody."
+        },
+        "reverted_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/attempt_revert"
+          },
+          "description": "Optional within v1 (added by #156), present when ending is `reverted`: each explicit revert edge (extractor commit_message_revert or pr_body_revert) naming the pull request or one of its own commits."
         }
       }
     },
@@ -1532,7 +1540,7 @@
         },
         "facts": {
           "type": "object",
-          "description": "Plain facts about this side: merged, merged_at, state, state_reason, closed_at."
+          "description": "Plain facts about this side: merged, merged_at, state, state_reason, closed_at, reverted_at (#156: when the reverting side was committed or merged)."
         }
       }
     },
@@ -1553,7 +1561,8 @@
             "multiple_closing_prs",
             "superseded",
             "reopened",
-            "implementer_not_merged"
+            "implementer_not_merged",
+            "reverted"
           ]
         },
         "detail": {
@@ -3825,6 +3834,62 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "attempt_revert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "reverted",
+        "reverted_at",
+        "edge_id",
+        "extractor",
+        "itself_reverted_by"
+      ],
+      "description": "One explicit revert of a landed attempt (#156). What git or GitHub recorded; never why.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/node",
+          "description": "The reverting commit (on the default branch) or merged pull request."
+        },
+        "reverted": {
+          "$ref": "#/$defs/node",
+          "description": "The commit or pull request it names."
+        },
+        "reverted_at": {
+          "$ref": "#/$defs/timestamp",
+          "description": "When the reverting side was committed or merged."
+        },
+        "edge_id": {
+          "type": "integer"
+        },
+        "extractor": {
+          "enum": [
+            "commit_message_revert",
+            "pr_body_revert"
+          ]
+        },
+        "itself_reverted_by": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "by",
+              "reverted_at"
+            ],
+            "properties": {
+              "by": {
+                "$ref": "#/$defs/node"
+              },
+              "reverted_at": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          },
+          "description": "Explicit reverts of the reverting side (a re-apply), one level only."
         }
       }
     }

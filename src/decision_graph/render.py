@@ -29,7 +29,7 @@ import sys
 
 from . import trace
 from .reasoning import Answer, Mode, Path
-from .refs import CROSS_REPO_CLOSING, CROSS_REPO_EXTRACTORS
+from .refs import CROSS_REPO_CLOSING, CROSS_REPO_EXTRACTORS, REVERT_EXTRACTORS
 from .trace import TIER_STRENGTH
 
 
@@ -87,8 +87,15 @@ _EDGE_PHRASE = {
 }
 
 
-def phrase(edge_type: str, forward: bool) -> str:
-    return _EDGE_PHRASE.get((edge_type, "out" if forward else "in"), edge_type)
+# A `supersedes` edge read from a revert (#156) says what git says: one commit reverts the other.
+_REVERT_PHRASE = {"out": "reverts", "in": "was reverted by"}
+
+
+def phrase(edge_type: str, forward: bool, extractor: str | None = None) -> str:
+    side = "out" if forward else "in"
+    if edge_type == "supersedes" and extractor in REVERT_EXTRACTORS:
+        return _REVERT_PHRASE[side]
+    return _EDGE_PHRASE.get((edge_type, side), edge_type)
 
 
 def label(path: Path, node_id: int, *, verbose: bool = False) -> str:
@@ -265,13 +272,13 @@ def summarize(answer: Answer, annotations: dict[int, str], statuses: dict[int, s
 
         if path.depth == 1:
             subject = inline(path, path.node_ids[0])
-            verb = phrase(step.edge_type, forward)
+            verb = phrase(step.edge_type, forward, step.extractor)
             lines.append(f"{subject} {bold(verb)} {inline(path, target)}")
         else:
             # Multi-hop: the penultimate node executed the step reaching target
             start_node = inline(path, path.node_ids[0])
             actor_node = inline(path, path.node_ids[-2])
-            verb = phrase(step.edge_type, forward)
+            verb = phrase(step.edge_type, forward, step.extractor)
             target_node = inline(path, target)
             lines.append(f"{start_node} links to {actor_node}, which {bold(verb)} {target_node}")
 
@@ -548,7 +555,7 @@ def _render_path(path, index, annotations, statuses, verbose, p, reviewers=None)
         detail = f"  {dim('via ' + step.extractor)}" if verbose else ""
         cross = cross_repo_note(step.extractor)
         cross = f"  ({cross})" if cross else ""
-        p(f"       └─ {phrase(step.edge_type, forward)}  "
+        p(f"       └─ {phrase(step.edge_type, forward, step.extractor)}  "
           f"{_tier_colour(step.evidence_tier, '[' + step.evidence_tier + ']')}{cross}{detail}")
         p(f"      {label(path, node_id, verbose=verbose)}")
         _annotate(node_id, annotations, statuses, p, reviewers)

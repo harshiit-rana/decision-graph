@@ -13,7 +13,7 @@ opposite, as a contract guarantee: **when the graph holds evidence pointing two 
 answer lists both sides, with their tiers, sources and timestamps, and names no winner.**
 
 Detection is mechanical, from rows already in the graph. No model is involved, and a conflict
-is never *concluded*: "this PR was later reverted" is not asserted, only that a second source
+is never *concluded*: "this PR was the wrong call" is not asserted, only that a second source
 disagrees with the first.
 
 The types, each a fixed sentence:
@@ -26,7 +26,11 @@ The types, each a fixed sentence:
 - `implementer_not_merged`: the pull request credited with a Decision isn't merged. The rubric
   requires a merge, so this shouldn't happen; it is a canary, shown rather than hidden.
 
-A revert type arrives with #156 (reading `This reverts commit <sha>` as supersession).
+- `reverted` (#156): a current revert edge (`commit_message_revert`: a default-branch commit
+  saying "This reverts commit <sha>."; `pr_body_revert`: a merged pull request saying
+  "Reverts owner/repo#N") touches a node on the trail. Both sides are shown; the reverted work
+  is not removed from the trail, and nothing says whether it was later re-applied beyond the
+  edges the graph holds.
 
 **Sides are ordered chronologically** (earliest recorded first, then edge id). That order
 says nothing about preference, and no field anywhere in a conflict names a preferred side.
@@ -38,6 +42,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import contract, trace
+from .refs import REVERT_EXTRACTORS
 from .reasoning import Answer
 
 DETAILS = {
@@ -52,6 +57,10 @@ DETAILS = {
     "superseded": (
         "An explicit link records one of these as superseding the other. Both are shown, with "
         "the link's direction; the older evidence has not been removed."
+    ),
+    "reverted": (
+        "Git or GitHub records one of these as reverting the other (an explicit revert trailer "
+        "or revert pull request). Both are shown; the reverted work stays on the trail."
     ),
     "reopened": (
         "GitHub records this issue as reopened after it was closed, while the trail reaches a "
@@ -192,6 +201,13 @@ def detect(conn, answer: Answer) -> list[dict[str, Any]]:
         if len(extra) < 2:
             continue
         a, b = r["src_node_id"], r["dst_node_id"]
+        if r["edge_type"] == "supersedes" and r["extractor"] in REVERT_EXTRACTORS:
+            out.append(_conflict("reverted", _node(extra[b]), [
+                _side("reverted by", _node(extra[a]), _edge(r),
+                      {"reverted_at": r["observed_at"]}),
+                _side("the reverted side", _node(extra[b]), None, {}),
+            ]))
+            continue
         verb = "supersedes" if r["edge_type"] == "supersedes" else "is superseded by"
         out.append(_conflict("superseded", _node(extra[a]), [
             _side(f"this {verb} the other", _node(extra[a]), _edge(r), {}),
@@ -215,6 +231,9 @@ def line_for(side: dict[str, Any]) -> str:
         bits.append(f"merged {facts['merged_at']:%Y-%m-%d}")
     elif facts.get("merged") is False:
         bits.append("NOT MERGED")
+    if facts.get("reverted_at"):
+        at = facts["reverted_at"]
+        bits.append(f"on {at[:10] if isinstance(at, str) else format(at, '%Y-%m-%d')}")
     edge = side.get("edge")
     if edge:
         bits.append(f"[{edge['evidence_tier']}]")
