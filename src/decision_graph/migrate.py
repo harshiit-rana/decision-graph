@@ -105,6 +105,7 @@ SENTINELS: dict[str, str] = {
     # file; the second part's table is the probe, so a half-applied file is applied again.
     "0031": "to_regclass('public.symbol_ingestion_pass') IS NOT NULL",
     "0033": "to_regclass('public.declared_decision') IS NOT NULL",
+    "0034": "to_regclass('public.entity_alias') IS NOT NULL",
 }
 
 

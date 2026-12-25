@@ -2075,6 +2075,10 @@
         "authored": {
           "$ref": "#/$defs/path_authored",
           "description": "Optional within v1 (#189). Present only with `--authored`."
+        },
+        "name_resolution": {
+          "$ref": "#/$defs/path_name_resolution",
+          "description": "Optional within v1 (added by #207): present only when the query was a name resolved to a path."
         }
       }
     },
@@ -3890,6 +3894,38 @@
             }
           },
           "description": "Explicit reverts of the reverting side (a re-apply), one level only."
+        }
+      }
+    },
+    "path_name_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a name that is not a recorded path (a dotted module, a bare file name) was resolved to exactly one path by a named deterministic rule (#207). A name that resolves to two or more files is refused as an argument error listing them all.",
+      "required": [
+        "name",
+        "resolved_path",
+        "resolver",
+        "rule"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name as given."
+        },
+        "resolved_path": {
+          "type": "string",
+          "description": "The recorded path it names."
+        },
+        "resolver": {
+          "type": "string",
+          "enum": [
+            "path_module",
+            "path_basename"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "description": "The resolver's fixed rule, as a sentence."
         }
       }
     }

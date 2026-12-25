@@ -178,6 +178,8 @@ class Result:
     # in `touches`, so never in a count, a lifecycle event or a Decision group.
     off_branch: list[Touch] = field(default_factory=list)
     branch_check: dict[str, Any] = field(default_factory=lambda: {"checked": False, "reason": "not_run"})
+    # #207: the query was a name (a dotted module, a file name), resolved to one path by a rule.
+    resolution: dict[str, Any] | None = None
 
     def count(self, kind: str | None) -> int:
         return sum(1 for t in self.touches if t.best == kind)
@@ -227,8 +229,48 @@ def _matching_files(conn, path: str, *, directory: bool, repo_node_id: int | Non
 
 def resolve(conn, text: str, *, repo_node_id: int | None = None):
     """(path, match, repo_node_id, file rows). Raises PathError for an unanswerable argument."""
+    return resolve_named(conn, text, repo_node_id=repo_node_id)[:4]
+
+
+# Resolvers that may turn a name that isn't a recorded path into one (#207). Not git_rename: an
+# old path is a file node of its own, matched exactly, and its renames are followed below.
+NAME_SOURCES = ("path_module", "path_basename")
+
+
+def _by_name(conn, path: str, repo_node_id: int | None):
+    """(rows, resolution) for a dotted module or a bare file name, or ([], None).
+
+    Two or more files is a PathError that lists them all: an ambiguous name is never answered
+    for one file chosen silently.
+    """
+    from . import entities
+
+    matches = entities.resolve(conn, path, repo_node_id=repo_node_id, sources=NAME_SOURCES)
+    ids = entities.nodes_of(matches)
+    if not ids:
+        return [], None
+    if len(ids) > 1:
+        refs = sorted({m.canonical_ref for m in matches})
+        shown = ", ".join(render.one_line(r) for r in refs[:10])
+        more = f" and {len(refs) - 10} more" if len(refs) > 10 else ""
+        raise PathError(f"{render.one_line(path)!r} names {len(ids)} files in the history "
+                        f"({shown}{more}); none is chosen. Pass one path (see `dg entity`)")
+    m = matches[0]
+    rows = conn.execute(
+        "SELECT n.id AS node_id, n.repo_node_id, f.path, n.url FROM file f "
+        "JOIN node n ON n.id = f.node_id WHERE n.id = %s", (m.node_id,)).fetchall()
+    return rows, {"text": path, "path": m.canonical_ref, "source": m.source, "rule": m.rule}
+
+
+def resolve_named(conn, text: str, *, repo_node_id: int | None = None):
+    """`resolve`, plus how a name that isn't a path was resolved to one (#207), or None."""
     path, directory = normalise(text)
+    resolution = None
     match, rows = _matching_files(conn, path, directory=directory, repo_node_id=repo_node_id)
+    if not rows and not directory and "/" not in path and "\\" not in path:
+        rows, resolution = _by_name(conn, path, repo_node_id)
+        if rows:
+            match, path = "file", rows[0]["path"]
     if not rows and "\\" in path:
         # A Windows-style path, typed with backslashes. Tried only after the stored form missed,
         # because a stored backslash is a real character (doubled, by gitclone.decode_path).
@@ -247,7 +289,7 @@ def resolve(conn, text: str, *, repo_node_id: int | None = None):
         repo_node_id = repos[0]
     elif repo_node_id is None:
         repo_node_id = coverage.single_repository(conn)
-    return path, match, repo_node_id, rows
+    return path, match, repo_node_id, rows, resolution
 
 
 def file_history(conn, repo_node_id: int | None) -> dict[str, Any]:
@@ -424,7 +466,8 @@ def attribute(conn, touches: list[Touch], *, max_depth: int,
 
 def query(conn, text: str, *, repo_node_id: int | None = None,
           max_depth: int = reasoning.DEFAULT_MAX_DEPTH, max_paths: int | None = None) -> Result:
-    path, match, repo_node_id, rows = resolve(conn, text, repo_node_id=repo_node_id)
+    path, match, repo_node_id, rows, resolution = resolve_named(conn, text,
+                                                                repo_node_id=repo_node_id)
     history = file_history(conn, repo_node_id)
     files = [{"node_id": r["node_id"], "path": r["path"], "url": r["url"]} for r in rows]
     if not rows:
@@ -445,7 +488,7 @@ def query(conn, text: str, *, repo_node_id: int | None = None,
                                    else "no_rationale_recorded")
     at_head = check_head(conn, repo_node_id, files, renames, renamed_files)
     return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal,
-                  renames, renamed_files, cut, at_head, off_branch, branch_check)
+                  renames, renamed_files, cut, at_head, off_branch, branch_check, resolution)
 
 
 def split_by_branch(conn, repo_node_id: int | None, touches: list[Touch]
@@ -748,6 +791,11 @@ def document(conn, r: Result, *, list_all: bool, quotes: str = "all",
         "gaps": gaps(r),
         "caveats": [RENAMES_CAVEAT, ATTRIBUTION_CAVEAT],
     }
+    if r.resolution is not None:
+        # Only when a name was resolved (#207), so every existing document is byte-identical.
+        doc["name_resolution"] = {"name": r.resolution["text"], "resolved_path": r.resolution["path"],
+                                  "resolver": r.resolution["source"],
+                                  "rule": r.resolution["rule"]}
     doc = contract.finish_from_db(conn, doc, quotes, request=request)
     # After, not before: finish_from_db computes coverage from `results`/`start`, which a path
     # document has neither of, so it falls back to "the only repository" and ignores --repo.
@@ -841,6 +889,9 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
 
     if r.match == "file":
         p(f"  file       {render.bold(render.one_line(r.files[0]['path']))}")
+        if r.resolution is not None:
+            p(render.dim(f"             named {render.one_line(r.resolution['text'])!r} by "
+                         f"{r.resolution['source']}: {r.resolution['rule']}"))
     else:
         p(f"  directory  {render.bold(render.one_line(r.path) + '/')}  "
           f"{render.dim(render.plural(len(r.files), 'file') + ' under it in the history')}")

@@ -532,6 +532,36 @@ identity rule) and 5 unmapped from 1 identity; `src/flask/sansio/app.py` has 540
 unmapped from 38 identities. Most lines predate the window, so the identity rule carries most of
 the credit; that rule is GitHub's own email mapping for other commits, not a fact about these ones.
 
+### One thing, several names (`dg entity`)
+
+```
+dg entity flask.sessions        # -> src/flask/sessions.py, by path_module
+dg entity app.py                # -> two files; none is chosen
+dg query --path flask.sessions  # answers for src/flask/sessions.py, and says how it was named
+```
+
+`dg entity NAME` lists every node a name resolves to and the named rule that matched (#207):
+`path` (the path as git records it), `path_module` (a `.py` path as a dotted module, from the `src/`
+layout or from directories that each have an `__init__.py` in the graph's file history),
+`path_basename` (the last path component) and `git_rename` (an exact-content rename, #149), plus
+`github_login` for people. An ambiguous name returns every match; `dg query --path` refuses one
+with all of them listed. Nothing similarity-based resolves a name. Nothing is merged: the aliases
+are rows in `entity_alias` (migration 0034), written after the file pass with their evidence,
+append-only, retracted (never deleted) when the record stops supporting them; a graph with none
+stored yet is derived on read by the same rules. Not built, and listed as such in the output:
+symbols (#194), label renames and issue transfers (no event recording them is ingested), and
+package names (no dependency map). `dg status` counts the commit authors GitHub credited to no
+login, and how many of their emails the #189 identity rule maps; emails and git names are never
+shown, stored in the alias table, or accepted as input.
+
+On the scratch ingests (not adjudicated; derived read-only): flask (`dg_audit`) 220 files give 34
+module names and 193 basenames, 13 of the basenames ambiguous (`app.py`, `__init__.py`, ...); 33 of
+407 commits have no GitHub login, from 22 git identities, none mapped by the identity rule. urllib3
+(`dg_urllib3`) 588 files give 143 module names (2 ambiguous: `urllib3.http2` and
+`urllib3.multipart` were a module and later a package), 559 basenames (23 ambiguous) and 11 renames;
+48 of 1,419 commits have no login, from 21 identities, none mapped. These count names, not whether
+a reader would have typed them.
+
 ### Everything at once, for an agent (`dg context`)
 
 ```

@@ -118,6 +118,7 @@ def _ingest_locked(
             # Decisions. And after every resource, so each commit the run wrote is already a node.
             log.info("--- files ---")
             files.ingest_files(ctx, run_id)
+            _entities(ctx)  # path names read from the file nodes just written (#207)
             if synthesize:
                 # Again, now the clone is fresh: the revert rule reads it (#205).
                 _lifecycle(ctx)
@@ -244,6 +245,17 @@ def _lifecycle(ctx: Context) -> None:
     ctx.conn.commit()
     log.info("lifecycle: %s Decisions, %s events added, %s retracted; %s revert edges (#156)",
              stats["decisions"], stats["added"], stats["retracted"], stats.get("revert_edges", 0))
+
+
+def _entities(ctx: Context) -> None:
+    """Other names for this repository's files (#207): modules, basenames, exact renames. Explicit
+    rules only; re-runnable, it retracts, never deletes. Nothing before migration 0034."""
+    from . import entities
+
+    stats = entities.refresh(ctx.conn, ctx.repo_node_id)
+    ctx.conn.commit()
+    log.info("entity aliases: %s current, %s added, %s retracted", stats["current"],
+             stats["added"], stats["retracted"])
 
 
 def _deliveries_awaiting(conn, repo_node_id: int) -> list[tuple[str, str]]:

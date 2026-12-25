@@ -66,6 +66,7 @@ COMMAND_ROLE: dict[str, str | None] = {
     "context": READER,
     "report": READER,
     "status": READER,
+    "entity": READER,
     "ask": READER,
     "mcp": READER,
     "serve": READER,

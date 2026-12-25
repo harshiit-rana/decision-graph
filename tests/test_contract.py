@@ -388,6 +388,8 @@ V1_FIELDS = frozenset({
     "order", "max_decisions", "max_attempts", "decisions_omitted", "attempts_omitted", "entries",
     "record", "file_overlap", "decision", "attempt", "via", "on_default_branch", "resolved",
     "rules_recorded", "owners", "decision_node_ids", "attempt_node_ids", "missing",
+    # Added within v1 by #207: a dotted module or file name resolved to one path, and by which rule.
+    "name_resolution", "resolved_path", "resolver",
 })
 
 

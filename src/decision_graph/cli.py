@@ -1203,6 +1203,8 @@ def cmd_status(args: argparse.Namespace) -> int:
             for line in validator.status_lines(reason_rows, validator_version):
                 print(line)
 
+    _status_entities(conn, repos)
+
     decisions = conn.execute("SELECT count(*) AS n FROM decision").fetchone()["n"]
     threads = conn.execute(
         "SELECT count(DISTINCT thread_key) AS n FROM node WHERE thread_key IS NOT NULL"
@@ -1217,9 +1219,37 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _status_entities(conn, repos) -> None:
+    """Git identities GitHub credited to no login, and stored entity aliases (#207). Counts only:
+    no email or git author name is read out of the database."""
+    from . import entities
+
+    heading("Git identities (commit authors, #207)")
+    for r in repos:
+        for line in entities.identity_lines(r["name"], entities.git_identities(conn, r["id"])):
+            print(line)
+    print(dim("  Counted, never shown: no email or git author name is printed. One person with"))
+    print(dim("  two emails counts as two identities."))
+    rows = entities.counts(conn)
+    if rows is not None:
+        heading("Entity aliases (other names for files, #207)")
+        if not rows:
+            print("  none stored yet: they are written after the file pass of `dg ingest`")
+        for row in rows:
+            print(f"  {row['repository']}  {row['source']:<14} {row['n']:,}")
+        print(dim("  `dg entity NAME` shows what a name resolves to, and by which rule."))
+
+
 # ---------------------------------------------------------------------------
 # passthrough
 # ---------------------------------------------------------------------------
+
+
+def cmd_entity(args: argparse.Namespace, extra: list[str]) -> int:
+    from . import entities
+
+    return entities.main(list(getattr(args, "rest", None) or extra))
+
 
 
 def cmd_ingest(args: argparse.Namespace, extra: list[str]) -> int:
@@ -1627,6 +1657,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lk.add_argument("action", choices=["propose", "validate", "promote"])
     lk.set_defaults(fn=cmd_links, passthrough=True, forward_all=True)
+
+    en = sub.add_parser(
+        "entity",
+        help="what a name (path, dotted module, file name, login) resolves to, and by which rule",
+        epilog="dg entity NAME [--repo owner/name]. Every match is listed; none is chosen (#207).",
+    )
+    en.add_argument("text", nargs="?", help="e.g. flask.sessions, sessions.py, src/flask/app.py")
+    en.set_defaults(fn=cmd_entity, passthrough=True, forward_all=True)
 
     ai = sub.add_parser(
         "agent-instructions",
