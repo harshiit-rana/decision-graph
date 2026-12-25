@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Iterable
 
-from . import drift, render, trace
+from . import drift, lifecycle, render, trace
 from .reasoning import TIER_ORDER, Answer, Path
 
 SCHEMA_VERSION = 1
@@ -54,10 +54,12 @@ class Facts:
     reviewers: dict[int, list[str]] = field(default_factory=dict)
     bodies: dict[int, str] = field(default_factory=dict)
     drift: dict[int, dict[str, Any]] = field(default_factory=dict)  # #158
+    lifecycle: dict[int, dict[str, Any]] = field(default_factory=dict)  # #205
 
 
-def read_facts(conn, answer: Answer) -> Facts:
-    """The lookups `query._decision_facts` makes for the text renderer, as fields."""
+def read_facts(conn, answer: Answer, *, as_of=None, as_recorded=None) -> Facts:
+    """The lookups `query._decision_facts` makes for the text renderer, as fields. `as_of` and
+    `as_recorded` apply to the lifecycle only (#205): the state as of that time."""
     all_ids = [nid for path in answer.paths for nid in path.node_ids]
     decision_ids = [
         nid for path in answer.paths for nid in path.node_ids
@@ -69,6 +71,7 @@ def read_facts(conn, answer: Answer) -> Facts:
         reviewers=trace.decision_reviewers(conn, decision_ids),
         bodies=trace.artifact_bodies(conn, all_ids) if all_ids else {},
         drift=drift.for_decisions(conn, decision_ids),
+        lifecycle=lifecycle.for_decisions(conn, decision_ids, as_of=as_of, as_recorded=as_recorded),
     )
 
 
@@ -167,6 +170,7 @@ def decision_doc(node_id: int, facts: Facts) -> dict[str, Any]:
         "implementers": implementers,
         "reviewers": list(facts.reviewers.get(node_id, [])),
         "drift": facts.drift.get(node_id),
+        "lifecycle": facts.lifecycle.get(node_id),
     }
 
 

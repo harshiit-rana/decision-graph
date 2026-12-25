@@ -191,6 +191,11 @@
               "computed": false,
               "reason": "no_clone",
               "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            },
+            "lifecycle": {
+              "computed": false,
+              "reason": "not_run",
+              "detail": "The lifecycle pass has not run for this Decision; `dg ingest` runs it after synthesis."
             }
           }
         ],
@@ -366,6 +371,11 @@
               "computed": false,
               "reason": "no_clone",
               "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            },
+            "lifecycle": {
+              "computed": false,
+              "reason": "not_run",
+              "detail": "The lifecycle pass has not run for this Decision; `dg ingest` runs it after synthesis."
             }
           }
         ],
@@ -519,6 +529,11 @@
               "computed": false,
               "reason": "no_clone",
               "detail": "TraceMind has no clone of this repository here, so later commits on the default branch were not counted."
+            },
+            "lifecycle": {
+              "computed": false,
+              "reason": "not_run",
+              "detail": "The lifecycle pass has not run for this Decision; `dg ingest` runs it after synthesis."
             }
           }
         ],

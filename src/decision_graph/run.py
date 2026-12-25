@@ -118,6 +118,9 @@ def _ingest_locked(
             # Decisions. And after every resource, so each commit the run wrote is already a node.
             log.info("--- files ---")
             files.ingest_files(ctx, run_id)
+            if synthesize:
+                # Again, now the clone is fresh: the revert rule reads it (#205).
+                _lifecycle(ctx)
 
     except RateLimitExhausted as exc:
         conn.commit()  # cursors are already consistent; keep the progress
@@ -203,12 +206,26 @@ def postprocess(ctx: Context, *, synthesize: bool = True) -> None:
             tiers["downgraded"],
         )
 
+    if synthesize:
+        _lifecycle(ctx)  # explicit signals only, so before inference and independent of it
+
     # Gated inference runs last: it may only bridge gaps that explicit extraction
     # left behind, so it must not run before extraction has had its say (§5.1).
     inference.persist(conn, inference.propose(conn, ctx.repo_node_id))
     # In the last step's transaction: a pass that fails anywhere above marks nothing.
     _mark_postprocessed(conn, covered)
     conn.commit()
+
+
+def _lifecycle(ctx: Context) -> None:
+    """Each Decision's state events from explicit signals (#205, ADR 0003). After synthesis, so a
+    Decision created or withdrawn this run is covered; re-runnable, it retracts, never deletes."""
+    from . import lifecycle
+
+    stats = lifecycle.refresh(ctx.conn, ctx.repo_node_id)
+    ctx.conn.commit()
+    log.info("lifecycle: %s Decisions, %s events added, %s retracted", stats["decisions"],
+             stats["added"], stats["retracted"])
 
 
 def _deliveries_awaiting(conn, repo_node_id: int) -> list[tuple[str, str]]:

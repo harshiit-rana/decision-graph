@@ -57,11 +57,12 @@ def render_answer(
     verbose: bool = False,
     out=None,
     conflicts=None,
+    lifecycle=None,
 ) -> None:
     render.render(
         answer, annotations=annotations, statuses=statuses, links=links,
         bodies=bodies, reviewers=reviewers, as_of=as_of, closure=closure,
-        verbose=verbose, out=out, conflicts=conflicts,
+        verbose=verbose, out=out, conflicts=conflicts, lifecycle=lifecycle,
     )
 
 
@@ -124,6 +125,15 @@ def _decision_facts(
 
 
 
+def _lifecycle_of(conn, answer: Answer, *, as_of=None, as_recorded=None) -> dict:
+    """#205: each Decision's state events, as of `as_of` when given."""
+    from . import lifecycle
+
+    ids = [nid for path in answer.paths for nid in path.node_ids
+           if path.ref(nid).node_type == "decision"]
+    return lifecycle.for_decisions(conn, ids, as_of=as_of, as_recorded=as_recorded)
+
+
 def _wants_json(argv: list[str]) -> bool:
     """Whether the caller asked for JSON, decided before argparse can fail on anything."""
     for i, arg in enumerate(argv):
@@ -143,7 +153,7 @@ def answer_document(conn, *, query: str, mode: str, candidates, as_of, max_depth
     for c in chosen:
         answer = reasoning.reason(conn, c.node_id, Mode(mode), max_depth=max_depth, as_of=as_of,
                                   as_recorded=as_recorded, max_paths=max_paths)
-        facts = contract.read_facts(conn, answer)
+        facts = contract.read_facts(conn, answer, as_of=as_of, as_recorded=as_recorded)
         # The same rule as the text path: a closure explains only a refusal, and only
         # for the node the walk started from.
         closure = None if answer.found else trace.closure_fact(conn, c.node_id)
@@ -468,6 +478,7 @@ def main(argv: list[str] | None = None) -> int:
             answer, annotations=annotations, statuses=statuses, links=links,
             bodies=bodies, reviewers=reviewers, as_of=as_of, closure=closure,
             verbose=args.verbose, conflicts=conflicts.detect(conn, answer),
+            lifecycle=_lifecycle_of(conn, answer, as_of=as_of, as_recorded=as_recorded),
         )
         _print_changed_evidence(conn, answer, c.node_id)
         if not answer.found:

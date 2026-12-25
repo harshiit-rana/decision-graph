@@ -317,8 +317,10 @@ def render(
     verbose: bool = False,
     out=None,
     conflicts=None,
+    lifecycle=None,
 ) -> None:
     out = out or sys.stdout
+    lifecycle = lifecycle or {}
     annotations = annotations or {}
     statuses = statuses or {}
     links = links or {}
@@ -330,10 +332,17 @@ def render(
         _render_refusal(answer, p, as_of, closure)
         return
 
+    states = _state_lines(answer, lifecycle)
     if answer.used_inferred_fallback:
         # Before the answer, not after it. A reader who stops at the first confident
         # sentence must already have been told it is a guess.
         p(_c("33", bold("  ! INFERRED — no explicit path existed; this is not a record")))
+    # #205: each Decision's current state first, so a Reversed or Superseded one is never read
+    # as in force. Second only to the warning above, which says the whole answer is a guess.
+    for line in states:
+        p(line)
+    if states:
+        p()
 
     foreign = answer.foreign_decision_paths()
     if foreign:
@@ -344,6 +353,8 @@ def render(
     for line in summarize(answer, annotations, statuses):
         p(f"    {line}")
     p()
+
+    _render_lifecycle(answer, lifecycle, p)
 
     if bodies:
         context_nid = context_node_id(answer, bodies)
@@ -400,6 +411,43 @@ def render(
         for text, url in urls:
             p(f"    {text:<24} {dim(url)}")
         p()
+
+
+def _decisions_in(answer: Answer) -> list[tuple[Path, int]]:
+    seen: list[tuple[Path, int]] = []
+    for path in sorted(answer.paths, key=lambda x: (x.depth, x.target_id)):
+        for nid in path.node_ids:
+            if path.ref(nid).node_type == "decision" and nid not in {n for _, n in seen}:
+                seen.append((path, nid))
+    return seen
+
+
+def _state_lines(answer: Answer, lifecycle: dict) -> list[str]:
+    from . import lifecycle as lc
+
+    out = []
+    for path, nid in _decisions_in(answer):
+        said = lc.current_line(lifecycle.get(nid))
+        if said:
+            out.append(f"  {bold(inline(path, nid))}  {said}")
+    return out
+
+
+def _render_lifecycle(answer: Answer, lifecycle: dict, p) -> None:
+    from . import lifecycle as lc
+
+    shown = [(path, nid, lc.text_lines(lifecycle.get(nid))) for path, nid in _decisions_in(answer)]
+    shown = [x for x in shown if x[2]]
+    if not shown:
+        return
+    p(bold("  Lifecycle"))
+    p(dim("    " + lc.CAVEAT))
+    for path, nid, lines in shown:
+        if len(shown) > 1:
+            p(f"    {inline(path, nid)}")
+        for line in lines:
+            p(f"      {safe(line)}")  # the quoted trailer or phrase is repository text
+    p()
 
 
 def _render_conflicts(conflicts: list, p) -> None:

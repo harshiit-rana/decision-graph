@@ -95,6 +95,7 @@ class DecisionFacts:
     implemented_by: list[Linked] = field(default_factory=list)
     released_in: list[Linked] = field(default_factory=list)
     reviewers: list[str] = field(default_factory=list)
+    lifecycle: dict | None = None  # #205: lifecycle.for_decisions' document; None = not read
 
 
 def parse_ref(text: str) -> tuple[str, bool, bool]:
@@ -129,7 +130,36 @@ def read_facts(conn, node_id: int) -> DecisionFacts:
         {"motivated_by": facts.motivated_by, "implemented_by": facts.implemented_by,
          "deployed_by": facts.released_in}[r["edge_type"]].append(linked)
     facts.reviewers = trace.decision_reviewers(conn, [node_id]).get(node_id, [])
+    from . import lifecycle
+
+    facts.lifecycle = lifecycle.for_decisions(conn, [node_id]).get(node_id)
     return facts
+
+
+# MADR's status names for the lifecycle states that end "accepted" (#205). MADR has no word for a
+# revert, so the state's own name is written; MADR allows other values ("...").
+_MADR_STATUS = {"superseded": "superseded", "deprecated": "deprecated", "reversed": "reversed"}
+
+
+def madr_status(f: DecisionFacts) -> str:
+    doc = f.lifecycle
+    cur = doc.get("current") if doc and doc.get("computed") else None
+    return _MADR_STATUS.get(cur["state"], "accepted") if cur else "accepted"
+
+
+def _lifecycle_bullets(doc: dict) -> list[str]:
+    from . import lifecycle
+
+    out = [f"* Lifecycle. {lifecycle.CAVEAT}"]
+    for e in doc["events"]:
+        ev = e["evidence"]
+        said = f', "{md(ev["excerpt"])}"' if ev.get("excerpt") else ""
+        who = md(e["login"]) + (f" ({md(e['standing'])})" if e["standing"] else "")
+        out.append(f"  * {lifecycle.LABELS[e['state']]}, {(e['at'] or '')[:10] or 'an unrecorded date'}: "
+                   f"{link(ev['ref'], ev['url'])}{said}, by {who}. Rule `{e['rule']}`.")
+    for m in doc["not_evidenced"]:
+        out.append(f"  * {lifecycle.LABELS[m['state']]}: not evidenced. {m['detail']}")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +211,7 @@ def render_madr(f: DecisionFacts, *, exported_on: str) -> str:
       f"{exported_on}, as MADR {MADR_VERSION}.")
     p("# One-way: editing this file changes nothing in the graph. Every statement links to the")
     p("# record it came from; \"not evidenced\" means the repository recorded nothing for it.")
-    p("status: accepted")
+    p(f"status: {madr_status(f)}")
     if date:
         p(f"date: {date:%Y-%m-%d}")
     p("---")
@@ -241,9 +271,12 @@ def render_madr(f: DecisionFacts, *, exported_on: str) -> str:
            "`reconstructed`: rebuilt by the rubric from a motivating issue and merged work in "
            "one thread")
     p(f"* How this Decision came to exist in the graph: {how}.")
-    p("* Status `accepted` is the only MADR status the graph can support: it asserts a Decision "
-      "only where work landed. Whether it was later deprecated or superseded is "
-      + NOT_EVIDENCED.lower())
+    if f.lifecycle and f.lifecycle.get("computed"):
+        out.extend(_lifecycle_bullets(f.lifecycle))
+    else:
+        p("* Status `accepted` is the only MADR status the graph can support: it asserts a Decision "
+          "only where work landed. Whether it was later deprecated or superseded is "
+          + NOT_EVIDENCED.lower())
     p("* Decision makers, consulted, informed: " + NOT_EVIDENCED.lower() + " Opening, reviewing "
       "or merging a pull request is recorded; deciding is not.")
     p(f"* Source: TraceMind, Decision node {f.node_id}. Ask `dg query` about the issue or pull "

@@ -398,6 +398,47 @@ Every Decision in a Why answer, a `--path` answer or a context pack carries a co
   flask (median 17; 9 of 15 Decisions share files with another Decision) and 0 to 30 on urllib3
   (median 8; 16 of 28).
 
+### A Decision's lifecycle (#205, ADR 0003)
+
+Every landed Decision carries a list of state events: Proposed, Accepted, Implemented, Superseded,
+Deprecated, Reversed. Each event has who, when, the rule that set it, and the evidence. Only an
+explicit signal sets a state. A state with none is shown as **not evidenced**, never guessed.
+
+| State | Rule (named in every output) | Reads |
+|---|---|---|
+| Proposed | `first_opened_in_thread` | the earliest issue or PR opened in the Decision's thread, and its author |
+| Accepted | `approving_review_with_standing` | the first APPROVED review by a reviewer with standing by the closer rule (#155) |
+| Implemented | `landing_merge` / `landing_commit` / `revert_of_revert` | the earliest landing of the implementing work; or a landed revert of the revert |
+| Superseded | `explicit_supersedes_edge` / `superseding_phrase` | an explicit `supersedes` edge (not one made from a revert); or a later Decision's thread saying "supersedes #N" / "replaces #N" about this one |
+| Reversed | `revert_trailer` | a commit on the default branch saying `This reverts commit <full sha>.` about one of the Decision's own commits |
+| Deprecated | none yet | the evidence it needs (who applied a label, a diff, CHANGELOG text) isn't in the graph, so it's always "not evidenced" |
+
+- **Where it shows.** A Why answer's first line gives each Decision's current state (after the
+  INFERRED warning, when there is one), and a "Lifecycle" block lists every event and every state
+  not evidenced. JSON: `decision.lifecycle`. `dg report`: a count per current state and a line on
+  each card. `dg export adr`: MADR `status` (`superseded`, `deprecated`, `reversed`, else
+  `accepted`) and one bullet per event.
+- **`--as-of T`** gives the state as of T: events dated after T are left out. `--as-recorded`
+  reads the table as it was then, including events retracted since.
+- **Current state** is the latest event, except that Proposed and Accepted never displace a
+  later-stage state (an approval submitted after the merge does not make it "Accepted" again).
+- **Refused, not guessed.** If the earliest artifact in the thread has no recorded author,
+  Proposed is not recorded; the next-earliest isn't used, because that would misdate it. The same
+  goes for a landing with no recorded actor.
+- **Stored** in `decision_state_event` (migration 0026), written by a pass after synthesis on every
+  `dg ingest` (and again after the file pass, since the revert rule reads the clone). It's
+  append-only: a re-run adds what's new and retracts what the record no longer supports, and never
+  deletes or rewrites a row. To run it on an existing graph: `python -m decision_graph.lifecycle`.
+- **Limits.** The graph keeps one `reviewed` edge per reviewer per pull request, holding their
+  latest review, so an approval followed by a later comment review isn't seen. Accepted labels
+  aren't read: the graph doesn't record who applied a label. With no clone, Reversed says "not
+  checked".
+- **On the scratch ingests** (not adjudicated, computed read-only): flask (`dg_audit`), 15
+  Decisions: 15 Proposed, 1 Accepted, 15 Implemented, 0 revert trailers in the window. urllib3,
+  28 Decisions: 28 Proposed, 25 Accepted, 28 Implemented, 1 Reversed (PR #4984, reverted by the
+  squash commit of PR #5072). Four urllib3 commits carry a revert trailer; three aren't on the
+  default branch, so they don't count.
+
 ### Evidence that changed after it was read (#180)
 
 The history an answer cites can change after ingestion, and TraceMind flags that without

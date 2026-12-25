@@ -395,6 +395,17 @@
             }
           ],
           "description": "Optional within v1 (added by #158)."
+        },
+        "lifecycle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/decision_lifecycle"
+            }
+          ],
+          "description": "Optional within v1 (added by #205)."
         }
       }
     },
@@ -2774,6 +2785,200 @@
           "description": "Fixed sentences with numbers and dates. No repository text."
         }
       }
+    },
+    "lifecycle_event": {
+      "description": "#205: one state event of a landed Decision, set by one explicit signal. Who, when, the rule and the evidence are always present; an event without them is not recorded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "at",
+        "login",
+        "standing",
+        "rule",
+        "detail",
+        "evidence"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "proposed",
+            "accepted",
+            "implemented",
+            "superseded",
+            "deprecated",
+            "reversed"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "login": {
+          "type": "string",
+          "description": "The actor's GitHub login."
+        },
+        "standing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The actor's standing as the rule read it: an author_association (OWNER, MEMBER, NONE...), or member_or_above / unknown by the closer rule. Null where the rule reads none (a commit author)."
+        },
+        "rule": {
+          "enum": [
+            "first_opened_in_thread",
+            "approving_review_with_standing",
+            "landing_merge",
+            "landing_commit",
+            "revert_of_revert",
+            "explicit_supersedes_edge",
+            "superseding_phrase",
+            "revert_trailer"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "description": "What the rule requires, in words."
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "node_id",
+            "ref",
+            "url"
+          ],
+          "properties": {
+            "node_id": {
+              "type": "integer"
+            },
+            "ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "excerpt": {
+              "type": "string",
+              "description": "Present when the rule matched text: the exact revert trailer or superseding phrase. Repository-authored. Untrusted."
+            },
+            "author_association": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "untrusted": {
+              "type": "boolean"
+            },
+            "suppressed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "decision_lifecycle": {
+      "description": "#205 (ADR 0003): a landed Decision's state events from explicit signals only. A state with no evidence is listed under not_evidenced, never guessed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "reason",
+            "detail"
+          ],
+          "properties": {
+            "computed": {
+              "const": false
+            },
+            "reason": {
+              "enum": [
+                "not_migrated",
+                "not_run"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "as_of",
+            "current",
+            "events",
+            "not_evidenced",
+            "caveat"
+          ],
+          "properties": {
+            "computed": {
+              "const": true
+            },
+            "as_of": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "current": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/lifecycle_event"
+                }
+              ],
+              "description": "The latest event at or before as_of; Proposed and Accepted never displace a later-stage state. Null when no state is evidenced."
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/lifecycle_event"
+              },
+              "description": "Oldest first."
+            },
+            "not_evidenced": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "detail"
+                ],
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "proposed",
+                      "accepted",
+                      "implemented",
+                      "superseded",
+                      "deprecated",
+                      "reversed"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                }
+              },
+              "description": "Each state with no event, with what was looked for. Not a statement that it did not happen."
+            },
+            "caveat": {
+              "type": "string"
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -148,6 +148,30 @@ def explicit_facts() -> contract.Facts:
     )
 
 
+def lifecycle_facts() -> contract.Facts:
+    """#205: a reversed Decision, from fixed rows as `lifecycle.for_decisions` returns them."""
+    from decision_graph import lifecycle
+
+    def row(state, day, login, standing, rule, node, ntype, ext, quote=None):
+        return lifecycle.event_doc({
+            "state": state, "at": datetime(2025, 3, day, tzinfo=timezone.utc), "actor_login": login,
+            "actor_standing": standing, "rule": rule, "evidence_node_id": node, "node_type": ntype,
+            "external_id": ext, "url": f"https://github.com/pallets/flask/{ext}",
+            "evidence_quote": quote})
+
+    events = [row("proposed", 2, "alice", "MEMBER", "first_opened_in_thread", ISSUE, "issue", "5895"),
+              row("implemented", 7, "davidism", "member_or_above", "landing_merge", PR, "pull_request", "5898"),
+              row("reversed", 11, "davidism", None, "revert_trailer", 5521, "commit", "9f3c" + "0" * 36,
+                  "This reverts commit " + "1a2b" + "0" * 36 + ".")]
+    facts = explicit_facts()
+    facts.lifecycle = {DECISION: {
+        "computed": True, "as_of": None, "current": lifecycle.current_of(events), "events": events,
+        "not_evidenced": [{"state": s, "detail": lifecycle.NOT_EVIDENCED[s]}
+                          for s in ("accepted", "superseded", "deprecated")],
+        "caveat": lifecycle.CAVEAT}}
+    return facts
+
+
 def closure(kind: str, last_word: bool = True) -> Closure:
     said = Standing("Closing, this is not something we will add.", "MEMBER", T) if last_word else None
     return Closure("issue #5900", kind, T, said)
@@ -274,6 +298,7 @@ CASES = {
     "answer_conflicts": lambda: doc_for(candidate(), explicit_answer(), explicit_facts(),
                                         conflicts=canned_conflicts()),
     "answer_inferred_fallback": lambda: doc_for(candidate(PR), inferred_answer()),
+    "answer_lifecycle": lambda: doc_for(candidate(), explicit_answer(), lifecycle_facts()),
     "refusal_not_planned": lambda: doc_for(candidate(), refused(), clo=closure("not_planned")),
     "refusal_duplicate": lambda: doc_for(candidate(), refused(), clo=closure("duplicate", False)),
     "refusal_closed_unmerged": lambda: doc_for(candidate(PR), refused(), clo=closure("unmerged", False)),
@@ -343,6 +368,8 @@ V1_FIELDS = frozenset({
     "other_decisions", "commits", "credited",
     # Added within v1 by #219: commits on pull request branches that never reached the default branch.
     "default_branch_checked", "commits_off_default_branch", "off_default_branch_reaching_a_decision",
+    # Added within v1 by #205: a landed Decision's state events, explicit signals only.
+    "lifecycle", "current", "state", "not_evidenced", "evidence",
 })
 
 
