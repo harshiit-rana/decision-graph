@@ -69,7 +69,7 @@ JOIN node sn ON sn.id = e.src_node_id
 JOIN node dn ON dn.id = e.dst_node_id
 WHERE (COALESCE(sn.repo_node_id, sn.id) = :repo
        OR COALESCE(dn.repo_node_id, dn.id) = :repo)
-  AND e.edge_type::text NOT IN ('modifies', 'renamed_from')
+  AND e.edge_type::text NOT IN ('modifies', 'renamed_from', 'modifies_symbol', 'moved_from')
 GROUP BY 1
 ORDER BY 1;
 

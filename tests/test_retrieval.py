@@ -423,7 +423,9 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
 
     # No external_id, so `trace.ref` renders the bare word. A label, not a reference, and
     # not addressable by design.
-    NOT_ADDRESSABLE = {"decision"}
+    # A `symbol` (#194) is printed by nothing yet (only dg status counts them), so there is no
+    # rendered form to type back. The query surface that prints one must move it out of here.
+    NOT_ADDRESSABLE = {"decision", "symbol"}
 
     # A `file` (#148) is printed by `dg query --path` (#150) as its path, and that is what
     # resolves it: typed back into `--path`. Untyped retrieval still never starts from one, on

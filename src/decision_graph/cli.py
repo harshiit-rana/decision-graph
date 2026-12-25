@@ -1112,6 +1112,14 @@ def cmd_status(args: argparse.Namespace) -> int:
         for line in _file_lines(passes):
             print(line)
 
+    from . import symbols
+
+    symbol_passes = symbols.status(conn)
+    if symbol_passes:
+        heading("Symbols (Python functions and classes, #194)")
+        for line in symbols.status_lines(symbol_passes, dim=dim, yellow=yellow):
+            print(line)
+
     # The reference queue, where the two things that look alike are worth telling apart:
     # a row waiting for a target that has not been ingested is the bounded window working,
     # while a row the parser no longer produces is an obsolete claim that would fire if

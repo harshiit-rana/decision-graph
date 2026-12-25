@@ -225,8 +225,10 @@ def find_candidates(
     # A `file` node (#148) is a path, and paths share words with everything ("app", "config",
     # "test"), so with no type named a file never starts a walk: no walk follows `modifies`, and a
     # path match would only push the artifact the person meant down the list. Asking about a path
-    # is #150's to add, on purpose, by naming the type.
-    type_filter = "AND node_type = ANY(%(types)s)" if node_types else "AND node_type <> 'file'"
+    # is #150's to add, on purpose, by naming the type. A `symbol` (#194) is a path and a name, and
+    # no walk follows `modifies_symbol`, so the same holds; `::text`, so a database without 0031 works.
+    type_filter = ("AND node_type = ANY(%(types)s)" if node_types
+                   else "AND node_type::text NOT IN ('file', 'symbol')")
     repo_filter = "AND repo_node_id = %(repo)s" if repo_node_id is not None else ""
     params = {
         "q": cleaned,

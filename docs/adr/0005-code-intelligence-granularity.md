@@ -83,3 +83,20 @@ deferred research. Decided by the owner on 2026-10-16, choosing the recommended 
 Consequences now binding on #148: `git` is added to the image; the clone runs with hooks
 disabled and no submodule recursion; every commit present in the clone but not in the graph,
 or the reverse, is reported, never dropped.
+
+## Option C spike (#194), 2026-12-25 — figures for the owner, no decision changed
+
+Built behind an opt-in resource (`dg ingest --resources symbols`); nothing prints a symbol yet
+except `dg status`'s counts. Python's standard-library `ast`, not tree-sitter: no new dependency,
+Python only, other languages counted per extension. Measured on a copy of the flask clone over
+the 224 commits of the scratch ingest (`dg_audit`, not the adjudicated graph) that changed Python:
+
+- 504 Python file changes, 0 rejected by the parser; 1,698 symbol changes on 730 symbols; 11
+  exact moves, 8 left unlinked as ambiguous.
+- Blob cost: 440 blobs needed, 417 fetched, pack +555,724 bytes; 8.4 s (3.1 s fetching), 5.4 s
+  with every blob local. Database writes not included.
+- Agreement: 30 random (commit, file) pairs, read by a separate reader from the diffs and files
+  with the written rule: 30 of 30 identical, 88 symbol changes. This checks the code against its
+  rule, not the rule against what users mean; one repository, 30 pairs, not an error rate.
+
+Still deferred: `dg query --path FILE::SYMBOL` and the enclosing symbol on `--path FILE:LINE`.

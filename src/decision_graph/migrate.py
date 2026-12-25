@@ -101,6 +101,9 @@ SENTINELS: dict[str, str] = {
     "0027": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
                 WHERE t.typname = 'node_type' AND e.enumlabel = 'external_ref')""",
     "0028": "to_regprocedure('public.validate_proposals()') IS NOT NULL",
+    # 0031 (#194) holds its enum values and the tables that use them as two transactions in one
+    # file; the second part's table is the probe, so a half-applied file is applied again.
+    "0031": "to_regclass('public.symbol_ingestion_pass') IS NOT NULL",
 }
 
 

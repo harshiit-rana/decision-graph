@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
-from . import cross_repo, cursors, db, extractors, files, inference, locking, synthesis, threads
+from . import cross_repo, cursors, db, extractors, files, inference, locking, symbols, synthesis, threads
 from .config import Settings
 from .cursors import Strategy
 from .extractors import Context
@@ -104,7 +104,7 @@ def _ingest_locked(
             conn.commit()
 
         for resource in resources:
-            if resource == "files":
+            if resource in ("files", "symbols"):
                 continue  # after post-processing, below
             log.info("--- %s ---", resource)
             _ingest_resource(ctx, resource, run_id, max_pages)
@@ -121,6 +121,13 @@ def _ingest_locked(
             if synthesize:
                 # Again, now the clone is fresh: the revert rule reads it (#205).
                 _lifecycle(ctx)
+
+        if "symbols" in resources:
+            # Which functions and classes changed (#194). Opt-in: not in DEFAULT_RESOURCES, because
+            # it fetches the changed Python blobs into the blob-less clone. Reads only commits the
+            # file pass has read, so it runs after it; nothing else depends on it.
+            log.info("--- symbols ---")
+            symbols.ingest_symbols(ctx, run_id)
 
     except RateLimitExhausted as exc:
         conn.commit()  # cursors are already consistent; keep the progress

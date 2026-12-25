@@ -1200,6 +1200,41 @@ before the window starts. The pass checked all 407 commits in 1.9 s, found 0, an
 figures above did not change. So on flask this changes no answer yet; the chain, cycle,
 reused-path, merge and backfill behaviour is tested on a seeded repository.
 
+### Which functions and classes each commit changed (#194, opt-in)
+
+ADR 0005's option C, Python only, and **off unless asked for**: `dg ingest --resources symbols`
+(with the usual resources, or after them). It reads only commits the file pass has already read.
+For each changed `.py`/`.pyi` file, git states which lines changed (`git diff-tree -p -U0`, merges
+against their first parent) and Python's own parser (`ast`, no new dependency) states which `def`
+and `class` spans the file held before and after. A symbol is (repository, path, qualified name,
+spelled like `__qualname__`: `Flask.route`, `make_app.<locals>.helper`). Present only after:
+`added`; only before: `deleted`; on both sides: `modified` when a changed line falls inside its
+span, decorators included (so a method's change is also its class's). Each is a `modifies_symbol`
+edge from the commit, explicit. A symbol deleted from one file and added to another in one commit
+with byte-identical source gets a `moved_from` edge; nothing fuzzier, the same rule as renames.
+
+**It costs blobs.** The clone is blob-less, so the pass fetches exactly the blobs of the changed
+Python files (one `git fetch` of those ids per batch; nothing is fetched lazily) and records how
+many and how many bytes. Not read, and counted instead: files in other languages (by extension;
+`dg status` shows them), Python the parser rejects (no symbol claim at all for that file in that
+commit), and `.py` symlinks or submodules.
+
+What reads it: nothing yet but `dg status`. No walk, Decision rule or corroboration rule reads the
+new edges, tier counts leave them out, and a query that names no type never starts from a symbol.
+`dg query --path FILE::SYMBOL` waits for the owner to look at the spike figures (#194).
+
+Spike, 2026-12-25, on a copy of the flask clone and the 224 commits of the scratch ingest
+(`dg_audit`, not the adjudicated graph) that changed Python: 504 Python file changes, 0 rejected
+by the parser, 1,698 symbol changes (568 added, 948 modified, 182 deleted) on 730 distinct
+symbols, 11 moves (8 more not linked: the same source moved more than once). 440 blobs needed,
+417 fetched (the rest were already in the copy), the pack grew 555,724 bytes; 8.4 s in all, of
+which 3.1 s fetching; 5.4 s again with every blob local (Windows, git 2.49; database writes not
+included). Agreement: for 30 random (commit, file) pairs a separate reader, given only the diffs
+and files and the written rule, listed the same 88 symbol changes (30 of 30 pairs identical).
+That checks the code against its rule. It does not show the rule is what a reader of "why does
+this function look like this" wants, and 30 pairs from one repository are not a measured error
+rate.
+
 ### Edges follow edits (#121)
 
 Re-reading an artifact re-derives the edges its text yields, and withdraws the ones it no
