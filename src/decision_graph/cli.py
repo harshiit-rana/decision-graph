@@ -1242,6 +1242,12 @@ def cmd_mcp(args: argparse.Namespace, extra: list[str]) -> int:
     return mcp_server.main(list(extra))
 
 
+def cmd_serve(args: argparse.Namespace, extra: list[str]) -> int:
+    from . import web
+
+    return web.main(list(extra))
+
+
 def cmd_query(args: argparse.Namespace, extra: list[str]) -> int:
     from . import query
 
@@ -1603,6 +1609,14 @@ def build_parser() -> argparse.ArgumentParser:
         "Flags such as --quotes maintainers are passed through.",
     )
     mc.set_defaults(fn=cmd_mcp, passthrough=True)
+
+    sv = sub.add_parser(
+        "serve",
+        help="a local, read-only web interface over the same JSON the CLI prints (#217)",
+        epilog="--port N (default 8765). Binds 127.0.0.1; --host anything else exposes the whole "
+        "graph with no authentication. Connects as the reader role once `dg roles setup` has run.",
+    )
+    sv.set_defaults(fn=cmd_serve, passthrough=True)
 
     a = sub.add_parser("ask", help="ask a natural language question about the repository")
     a.add_argument("question", help="e.g. 'Why did we change the default redirect code?'")

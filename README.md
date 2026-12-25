@@ -130,6 +130,7 @@ need to type one to use the tool.
 | `dg query --path src/flask/app.py` | why does this file (or directory) look the way it does? the Decisions behind the commits that touched it, newest first, and how many touched it with none |
 | `dg query --path src/flask/app.py:120` | why is this line like this? git blame in your checkout names the commit, and that commit is answered |
 | `dg query "..." --mode attempts` | has this been tried before? earlier issues and PRs that ended without landing, how each ended, and where the thread later landed |
+| `dg serve` / `dg-serve` | a local, read-only web page over the same JSON: search, a file's history, context pack, pre-edit manifest, report (#217) |
 | `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack`, `manifest` (+ resource `dg://manifest/{path}`) |
 | `dg context "#N"` | one JSON document for a coding agent: why, impact, prior attempts, Decision facts, and what the graph does **not** record (`gaps`) |
 | `dg context --path A B --format json` | before editing files: per path, its Decisions, failed attempts, reviewers and what the record is missing; `absent` when nothing touched it |
@@ -1432,6 +1433,40 @@ says it was not computed rather than disappearing.
 Its numbers come from the graph at the moment you run it, not from `eval/results.json` —
 that file is the record of an evaluation run and stays one — and they agree with
 `eval/figures.sql`, which is the script that exists so any figure here can be checked.
+
+## A local web page (`dg serve`, #217)
+
+`dg serve` starts a small web interface on `http://127.0.0.1:8765/` (`--port N`; `0` picks a free
+one) for someone who would rather click than type:
+
+| page | the same document as |
+|---|---|
+| `/answer?q=#5895&mode=why` (also `impact`, `attempts`, `lookup`) | `dg query "#5895" --mode why --format json` |
+| `/path?p=src/flask/app.py` | `dg query --path src/flask/app.py --format json` |
+| `/context?q=#5895` | `dg context "#5895"` |
+| `/manifest?p=a.py&p=b.py` | `dg context --path a.py b.py --manifest` |
+| `/report` | `dg report --format json` |
+
+Every page takes `repo=owner/name` as `--repo`. It has **no logic of its own**: each page calls the
+function the command calls and shows that one document twice, as nested lists to read (each
+artifact links to its own answer, each file to its path page) and verbatim under "The JSON
+document", which the tests compare with the command's output. `/json/answer?...` (and so on) returns
+the document alone. A refusal is a page like any other: the record is silent, which is not a
+statement that a change is safe.
+
+What it is **not**: there is no login and no notion of users. Anyone who can reach the port reads
+the whole graph, so it binds `127.0.0.1` and answers only requests addressed to that loopback name;
+`--host` binds elsewhere and prints a warning that there is no authentication (ADR 0007). It is
+read-only: GET and HEAD only, it refuses a database role that can write (`dg roles setup` makes the
+reader role it uses), and its connections are opened read-only. It is `http.server` from the
+standard library, for one person on their own machine, not a hosted dashboard.
+
+Not built yet: drawing the Mermaid diagram (the pages run no JavaScript; `dg query --format mermaid`
+prints it), a line's why (`FILE:LINE` needs git blame in your checkout), `--as-of`, `--all` and the
+other CLI flags, the timeline, onboarding, what-if and architecture-explorer pages, and the review
+queue. In Docker, `dg serve` binds the container's loopback and no port is published, so run it on
+the host for now (`dg-serve` or `python -m decision_graph.web`, with `DATABASE_URL` set). No
+screenshots yet.
 
 ## Reacting instead of polling (`dg-webhook`)
 

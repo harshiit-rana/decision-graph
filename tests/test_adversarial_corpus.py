@@ -481,6 +481,52 @@ class ReportJsonTest(unittest.TestCase):
                     report_data(decisions=[report_decision(title=text)]), "pallets/flask")))
 
 
+class WebPageTest(unittest.TestCase):
+    """`dg serve`'s pages (#217): every document kind that carries repository text, and the report,
+    rendered with the stranger's text in every text field and in the search box. The page must have
+    the same markup as for a benign title, no handler, no javascript: URL, no raw control or bidi
+    character, and its JSON block must give back the exact text."""
+
+    @staticmethod
+    def pages(text: str) -> dict[str, tuple[str, dict]]:
+        from decision_graph import web
+
+        docs = json_documents(text)
+        docs["report"] = ReportJsonTest.document(text)
+        docs["error"] = contract.error_document(text)
+        params = {"q": [text], "p": [text], "mode": ["why"]}
+        return {kind: (web.document_page("Answer", doc, ["dg", "query", text], params), doc)
+                for kind, doc in docs.items()}
+
+    def test_hostile_text_adds_no_element_attribute_comment_or_script(self) -> None:
+        benign = {k: page_shape(page).shape for k, (page, _doc) in self.pages(BENIGN).items()}
+        for name, text in CORPUS:
+            for kind, (page, _doc) in self.pages(text).items():
+                with self.subTest(case=name, kind=kind):
+                    self.assertEqual(page_shape(page).shape, benign[kind],
+                                     "hostile text changed the page's markup, not just its text")
+
+    def test_no_handler_no_javascript_url_no_raw_control_character(self) -> None:
+        for name, text in CORPUS:
+            for kind, (page, doc) in self.pages(text).items():
+                with self.subTest(case=name, kind=kind):
+                    shape = page_shape(page)
+                    for attr, value in shape.attrs:
+                        self.assertFalse(attr.lower().startswith("on"), attr)
+                        squeezed = re.sub(r"[\s\x00-\x1f]", "", value or "").lower()
+                        self.assertFalse(squeezed.startswith("javascript:"), f"{attr}={value!r}")
+                    self.assertIsNone(UNSAFE.search(page), "a control or bidi character reached the page")
+                    self.assertNotIn("<script", page.lower())
+
+    def test_the_json_block_gives_back_the_exact_text(self) -> None:
+        from tests.test_web import embedded
+
+        for name, text in CORPUS:
+            for kind, (page, doc) in self.pages(text).items():
+                with self.subTest(case=name, kind=kind):
+                    self.assertEqual(embedded(page)[0], json.loads(contract.dumps(doc)))
+
+
 class PromptTest(unittest.TestCase):
     def setUp(self) -> None:
         saved = os.environ.pop(explain.SEND_BODIES_ENV, None)

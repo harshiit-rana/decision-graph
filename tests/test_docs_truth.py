@@ -74,7 +74,7 @@ class DocsTruthTest(unittest.TestCase):
         self.assertNotIn("Phase 1", meta["description"])
 
     # What each installed command is, in the words a document would use to say it doesn't exist.
-    SHIPPED_COMMANDS = {"dg-mcp": "MCP server", "dg-webhook": "webhook"}
+    SHIPPED_COMMANDS = {"dg-mcp": "MCP server", "dg-webhook": "webhook", "dg-serve": "web interface"}
 
     def test_no_document_calls_a_shipped_command_unbuilt(self) -> None:
         # The README said "no MCP server yet" for weeks after dg-mcp shipped (#139), and nothing

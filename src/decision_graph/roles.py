@@ -68,6 +68,7 @@ COMMAND_ROLE: dict[str, str | None] = {
     "status": READER,
     "ask": READER,
     "mcp": READER,
+    "serve": READER,
 }
 # `snapshot` depends on its action: exporting only reads, importing writes everything with
 # session_replication_role = replica, which needs a superuser.
