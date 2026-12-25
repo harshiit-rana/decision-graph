@@ -196,6 +196,13 @@ def grant_existing(conn) -> None:
     conn.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {r}").format(**fmt))
     conn.execute(sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {a}").format(**fmt))
     conn.execute(sql.SQL("GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO {r}").format(**fmt))
+    # The quarantine (#195, migration 0025): the reader may count proposals but not read their
+    # evidence or reasons, and the app may not delete one (a deleted rejection would lift its
+    # suppression). The blanket grants above just gave both, so take them back.
+    if conn.execute("SELECT to_regclass('public.proposed_edge') AS t").fetchone()["t"] is not None:
+        conn.execute(sql.SQL("REVOKE ALL ON proposed_edge FROM {r}").format(**fmt))
+        conn.execute(sql.SQL("GRANT SELECT (id, generator, status) ON proposed_edge TO {r}").format(**fmt))
+        conn.execute(sql.SQL("REVOKE DELETE, TRUNCATE ON proposed_edge FROM {a}").format(**fmt))
 
 
 # ---------------------------------------------------------------------------

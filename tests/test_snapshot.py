@@ -18,6 +18,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+import psycopg
 from psycopg import sql
 
 from decision_graph import migrate, snapshot
@@ -133,6 +134,18 @@ class RoundTripTest(unittest.TestCase):
             "INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier, extractor, "
             "source_ref) VALUES (%s, %s, 'closes', 'explicit', 'explicit', 'pr_body_closing_keyword', %s)",
             (pr, issue, awkward))
+        # The quarantine (#195) travels with the graph: a pending proposal with awkward evidence,
+        # and a human rejection, whose suppression must survive a restore.
+        conn.execute(
+            "INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, generator_version, "
+            "score, evidence) VALUES (%s, %s, 'relates_to', 'rule:shared_terms', '1', 0.5, %s)",
+            (issue, pr, json.dumps({"spans": [{"node": issue, "start": 0, "end": 3, "text": awkward}]})))
+        rejected = conn.execute(
+            "INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, generator_version, "
+            "evidence) VALUES (%s, %s, 'depends_on', 'llm:judge', '1', '{}') RETURNING id",
+            (pr, issue)).fetchone()["id"]
+        conn.execute("UPDATE proposed_edge SET status = 'rejected_by_human', decided_by = 'octocat', "
+                     "reason = %s WHERE id = %s", (awkward, rejected))
         conn.commit()
 
     def test_export_then_import_is_byte_identical(self) -> None:
@@ -154,6 +167,16 @@ class RoundTripTest(unittest.TestCase):
 
         # Sequences were reset, so the restored graph can keep growing.
         dst.execute("INSERT INTO node (node_type, external_id, title) VALUES ('person', 'x', 'x')")
+        dst.rollback()
+
+        # The quarantine came across whole, and the restored rejection still suppresses its pair.
+        self.assertEqual(manifest["tables"]["proposed_edge"]["rows"], 2)
+        pair = dst.execute("SELECT src_node_id, dst_node_id FROM proposed_edge "
+                           "WHERE status = 'rejected_by_human'").fetchone()
+        with self.assertRaisesRegex(psycopg.errors.CheckViolation, "suppressed"):
+            dst.execute("INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, "
+                        "generator_version, evidence) VALUES (%s, %s, 'references', 'embedding:m', '1', '{}')",
+                        (pair["dst_node_id"], pair["src_node_id"]))
         dst.rollback()
 
         with self.assertRaisesRegex(snapshot.SnapshotError, "empty one"):

@@ -95,6 +95,7 @@ SENTINELS: dict[str, str] = {
     "0023": """EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_name = 'issue' AND column_name = 'closed_by')""",
     "0024": "to_regclass('public.body_revision') IS NOT NULL",
+    "0025": "to_regclass('public.proposed_edge') IS NOT NULL",
     "0026": "to_regclass('public.decision_state_event') IS NOT NULL",
     # 0027 only adds an enum value (#202), probed like 0014.
     "0027": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid

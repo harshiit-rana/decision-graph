@@ -1159,6 +1159,22 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(dim("    stubs hold only owner/repo/number or sha; nothing is fetched. Ingest a"))
         print(dim("    target repository to resolve its stubs into edges on the next run."))
 
+    import psycopg
+
+    from . import proposals
+
+    try:
+        with conn.transaction():
+            proposal_rows = proposals.counts(conn)
+    except psycopg.errors.InsufficientPrivilege:
+        proposal_rows = []
+        print(dim("\n  relationship proposals: not readable by this database role"))
+    if proposal_rows is not None:
+        heading("Relationship proposals (quarantine, #195)")
+        for line in proposals.status_lines(proposal_rows):
+            print(line)
+        print(dim("  Proposals are never walked: query, report, MCP and ask do not read them."))
+
     decisions = conn.execute("SELECT count(*) AS n FROM decision").fetchone()["n"]
     threads = conn.execute(
         "SELECT count(DISTINCT thread_key) AS n FROM node WHERE thread_key IS NOT NULL"

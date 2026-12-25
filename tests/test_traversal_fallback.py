@@ -55,15 +55,23 @@ class TraversalFallbackTest(unittest.TestCase):
         self, src: int, dst: int, edge_type: str, *, inferred: bool = False, relevance=None
     ) -> int:
         tier = "inferred" if inferred else "explicit"
+        # Since #195 an inferred edge exists only as an accepted proposal promoted by the
+        # validator; the fixture plays the validator and the reviewer (it runs as the superuser).
+        proposal = self.accepted_proposal(src, dst, edge_type) if inferred else None
         row = self.conn.execute(
             """
             INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier,
-                              extractor, relevance)
-            VALUES (%s, %s, %s, %s, %s, 'test_fixture', %s) RETURNING id
+                              extractor, relevance, proposed_edge_id)
+            VALUES (%s, %s, %s, %s, %s, 'test_fixture', %s, %s) RETURNING id
             """,
-            (src, dst, edge_type, tier, tier, relevance if inferred else None),
+            (src, dst, edge_type, tier, tier, relevance if inferred else None, proposal),
         ).fetchone()
         return row["id"]
+
+    def accepted_proposal(self, src: int, dst: int, edge_type: str) -> int:
+        from tests.proposal_fixture import accepted_proposal
+
+        return accepted_proposal(self.conn, src, dst, edge_type)
 
     # -- §5.3 step 2: the fallback fires when nothing explicit connects -----
 

@@ -215,6 +215,7 @@ def postprocess(ctx: Context, *, synthesize: bool = True) -> None:
 
     # Gated inference runs last: it may only bridge gaps that explicit extraction
     # left behind, so it must not run before extraction has had its say (§5.1).
+    # It writes only to the quarantine (#195), never to edge; and propose() is still a stub.
     inference.persist(conn, inference.propose(conn, ctx.repo_node_id))
     # In the last step's transaction: a pass that fails anywhere above marks nothing.
     _mark_postprocessed(conn, covered)

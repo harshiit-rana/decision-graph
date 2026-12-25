@@ -18,6 +18,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from decision_graph import contract, path_query, query
+from tests.proposal_fixture import accepted_proposal
 from tests.test_contract import SCHEMA, validate
 
 DSN = os.environ.get("DATABASE_URL")
@@ -186,12 +187,14 @@ class PathFixture(unittest.TestCase):
 
     def edge(self, src, dst, edge_type, tier="explicit") -> int:
         tag = "inferred" if tier == "inferred" else "explicit"
+        # ...and, since #195, an accepted proposal behind it (migration 0025).
+        proposal = accepted_proposal(self.conn, src, dst, edge_type) if tag == "inferred" else None
         return self.conn.execute(
             "INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier, extractor, "
-            "relevance, valid_from, observed_at) VALUES (%s, %s, %s, %s, %s, 'test_fixture', "
-            "%s, '2026-01-01', '2026-01-01') RETURNING id",
+            "relevance, valid_from, observed_at, proposed_edge_id) VALUES (%s, %s, %s, %s, %s, "
+            "'test_fixture', %s, '2026-01-01', '2026-01-01', %s) RETURNING id",
             # An inferred edge needs a relevance over the configured threshold (migration 0001).
-            (src, dst, edge_type, tag, tier, 0.99 if tag == "inferred" else None)).fetchone()["id"]
+            (src, dst, edge_type, tag, tier, 0.99 if tag == "inferred" else None, proposal)).fetchone()["id"]
 
     def commit(self, sha, message, when, thread=None) -> int:
         nid = self.node("commit", sha, message, thread=thread)

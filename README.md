@@ -1065,6 +1065,17 @@ code, so backfills and manual fixes stay bounded too:
 2. at most `graph_config.inferred_edge_max_per_node` per node, both directions (v1: 4)
 3. **no inferred edge may touch a Decision node**
 
+### Proposed relationships wait in a quarantine (#195)
+
+ADR 0001: an LLM (or any other generator) never inserts an unverified relationship into the
+graph. Generators write only to `proposed_edge` (migration 0025), which no traversal, report,
+MCP tool or `dg ask` reads; a test fails if one names it. An `inferred` edge must name a proposal
+for the same pair that a reviewer **accepted** after the validator passed it (`validated` is
+enough only if the owner sets `graph_config.inferred_requires_human` to 0). A pair a human
+rejected can't be proposed again by any generator. `dg status` counts proposals by generator and
+status. No generator and no validator exist yet (#199), so on every graph today the counts are
+zero and there are no inferred edges.
+
 ## Ingestion
 
 Bounded backfill — 12 months by default — with resume as the primary mechanism, not a

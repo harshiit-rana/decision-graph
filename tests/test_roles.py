@@ -279,8 +279,53 @@ class LeastPrivilegeTest(unittest.TestCase):
     def test_the_reader_can_select_from_every_table(self) -> None:
         with self.db.connect(self.reader_dsn) as conn:
             for t in self.tables:
+                if t == "proposed_edge":
+                    continue  # the quarantine: counts only (next test)
                 with self.subTest(table=t):
                     conn.execute(psycopg.sql.SQL("SELECT count(*) FROM {}").format(psycopg.sql.Identifier(t)))
+
+    def test_the_reader_can_count_proposals_but_not_read_their_bodies(self) -> None:
+        # #195: the quarantine's evidence and reasons are not for the role query, ask and MCP use.
+        from decision_graph import proposals
+
+        with self.db.connect(self.reader_dsn) as conn:
+            self.assertEqual(proposals.counts(conn), [])
+            for stmt in ("SELECT evidence FROM proposed_edge", "SELECT reason FROM proposed_edge",
+                         "SELECT src_node_id FROM proposed_edge", "SELECT * FROM proposed_edge"):
+                with self.subTest(stmt=stmt):
+                    with self.assertRaises(errors.InsufficientPrivilege):
+                        conn.execute(stmt)
+                    conn.rollback()
+
+    def test_a_reader_export_of_an_empty_quarantine_still_works(self) -> None:
+        from decision_graph import snapshot
+
+        with tempfile.TemporaryDirectory() as tmp, self.db.connect(self.reader_dsn) as conn:
+            manifest = snapshot.export(conn, Path(tmp, "s.dgsnap"))
+        self.assertEqual(manifest["tables"]["proposed_edge"]["rows"], 0)
+
+    def test_the_app_may_propose_and_reject_but_not_validate_promote_or_delete(self) -> None:
+        with self.db.connect(self.app_dsn) as conn:
+            conn.execute("SET CONSTRAINTS ALL DEFERRED")
+            a, b = (conn.execute("INSERT INTO node (node_type, external_id, title) VALUES ('issue', %s, 't') "
+                                 "RETURNING id", (f"q195-{i}",)).fetchone()["id"] for i in range(2))
+            pid = conn.execute("INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, "
+                               "generator_version, evidence) VALUES (%s, %s, 'relates_to', 'rule:t', '1', '{}') "
+                               "RETURNING id", (a, b)).fetchone()["id"]
+            for stmt in (
+                f"UPDATE proposed_edge SET status = 'validated', decided_by = 'me' WHERE id = {pid}",
+                f"UPDATE proposed_edge SET status = 'rejected_by_validator', decided_by = 'me', reason = 'r' WHERE id = {pid}",
+                f"DELETE FROM proposed_edge WHERE id = {pid}",
+                "INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier, extractor, relevance, "
+                f"proposed_edge_id) VALUES ({a}, {b}, 'relates_to', 'inferred', 'inferred', 't', 0.9, {pid})",
+            ):
+                with self.subTest(stmt=stmt[:40]):
+                    with self.assertRaises(errors.InsufficientPrivilege):
+                        with conn.transaction():
+                            conn.execute(stmt)
+            conn.execute(f"UPDATE proposed_edge SET status = 'rejected_by_human', decided_by = 'octocat', "
+                         f"reason = 'no' WHERE id = {pid}")
+            conn.rollback()
 
     def test_the_reader_holds_no_write_privilege_on_any_table(self) -> None:
         with self.db.connect(self.reader_dsn) as conn:

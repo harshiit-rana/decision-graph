@@ -97,3 +97,36 @@ safeguard on what may reach the trusted graph.
    is off unless configured, and its cost is printed before large runs.
 
 Ingestion stays offline-reproducible: proposing is a separate command, not part of `dg ingest`.
+
+## Design of the quarantine (issue #195) — text drafted for the owner's approval
+
+Built in migration 0025 and `src/decision_graph/proposals.py`. Not yet built: any generator
+(`inference.propose()` still returns nothing), the validator (#199) and a review command.
+
+- **`proposed_edge`**: pair, edge type, `generator` (`rule:` / `embedding:` / `llm:` + name),
+  `generator_version`, a generator-native `score` (never compared across generators),
+  `evidence` (a JSON object: verbatim spans with offsets, plus rule features), `status`,
+  `decided_by`, `decided_at` (database clock), `reason`, `promoted_edge_id`. One row per
+  (src, dst, type, generator).
+- **Statuses and who may set them.** Created `pending`; what was proposed never changes
+  afterwards. Transitions: pending → validated | rejected_by_validator | rejected_by_human |
+  retracted; rejected_by_validator → validated | rejected_by_human | retracted; validated →
+  accepted | promoted | rejected_by_human | retracted; accepted → promoted | rejected_by_human |
+  retracted; promoted → retracted (only after its edge is retracted or ended).
+  `rejected_by_human` and `retracted` are final. `validated`, `rejected_by_validator`,
+  `promoted`, and creating an inferred edge, are allowed only to the schema owner or a
+  superuser: with the #172 roles, `dg_app` can propose, accept and reject but not validate or
+  promote; the validator will be a SECURITY DEFINER function owned by `dg_owner`. Without the
+  roles every command runs as the superuser and this check separates nothing.
+- **An inferred edge names its proposal** (`edge.proposed_edge_id`, required iff
+  `tag = 'inferred'`, one edge per proposal), for the same pair and type, in status `accepted`
+  — or `validated` when `graph_config.inferred_requires_human` = 0 (default 1). The 0001 gate
+  (relevance, per-node cap, no Decision) still applies on top.
+- **Suppression**: once a human rejects a pair, no generator may propose it again, in either
+  direction and for any edge type. `dg_app` may not DELETE a proposal, so a rejection can't be
+  erased to lift it.
+- **Nobody answering a question reads it**: a test fails if any module other than the writer,
+  migrations, roles and snapshots names the table. `dg_reader` (query, ask, MCP, report) may read
+  only `id`, `generator` and `status` — enough for `dg status` to count by generator and status.
+- **Snapshots** carry the table like any other. A reader-role export works while the table is
+  empty and is refused once it isn't, rather than writing a snapshot without the evidence.

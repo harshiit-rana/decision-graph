@@ -107,6 +107,26 @@ def _columns(conn, table: str) -> list[str]:
     return [r["column_name"] for r in conn.execute(_COLUMNS_SQL, (table,)).fetchall()]
 
 
+def _copy_out_or_refuse(conn, table: str, columns: list[str]) -> bytes:
+    """`_copy_out`, unless this role may not read the whole table.
+
+    Since #195 `dg_reader` sees only (id, generator, status) of `proposed_edge`, so an export
+    run as the reader cannot copy the proposals' evidence. An empty table exports as empty,
+    because there is nothing it could miss; a non-empty one is refused rather than exported
+    without its bodies, which would restore as a different graph.
+    """
+    readable = conn.execute("SELECT has_table_privilege(current_user, %s, 'SELECT') AS p",
+                            (f"public.{table}",)).fetchone()["p"]
+    if readable:
+        return _copy_out(conn, table, columns)
+    if table == "proposed_edge":
+        if conn.execute("SELECT count(id) AS n FROM proposed_edge").fetchone()["n"] == 0:
+            return b""
+    raise SnapshotError(
+        f"role {conn.execute('SELECT current_user AS u').fetchone()['u']} cannot read all of table "
+        f"{table}; export with a role that can (the database superuser)")
+
+
 def _copy_out(conn, table: str, columns: list[str]) -> bytes:
     # Ordered by the whole row's text form, so two databases holding the same rows produce
     # byte-identical output whatever their physical order. That works for every column
@@ -147,7 +167,7 @@ def export(conn, path: Path, *, project_dir: Path | None = None) -> dict:
     blobs = {}
     for table in _tables(conn):
         cols = _columns(conn, table)
-        data = _copy_out(conn, table, cols)
+        data = _copy_out_or_refuse(conn, table, cols)
         if token and token.encode() in data:
             raise SnapshotError(f"the GitHub token appears in table {table}; refusing to export it")
         blobs[table] = data
