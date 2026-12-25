@@ -1074,8 +1074,9 @@ MCP tool or `dg ask` reads; a test fails if one names it. An `inferred` edge mus
 for the same pair that a reviewer **accepted** after the validator passed it (`validated` is
 enough only if the owner sets `graph_config.inferred_requires_human` to 0). A pair a human
 rejected can't be proposed again by any generator. `dg status` counts proposals by generator and
-status. The deterministic rules below (#196) are the only generator; no validator exists yet
-(#199), so there are no inferred edges.
+status. The deterministic rules below (#196) are the only generator, and the validator (#199)
+validates nothing until a measured threshold is recorded for a generator, so no ingested graph has
+inferred edges yet.
 
 ### Deterministic relationship candidates: `dg links propose` (#196)
 
@@ -1093,6 +1094,23 @@ or paths that fired and verbatim spans with offsets. Re-running writes nothing n
 computes the figures in a read-only transaction. `rule:identifier_mention` is not built: the
 graph has no symbol table. The figures are counts of candidates, not of relationships: how many
 are right is unknown until they are checked against labelled pairs (#201).
+
+### The validator: the only way a proposal becomes an inferred edge (#199)
+
+`dg links validate` runs fixed rules, versioned in the database (migration 0028), with no model and
+no network: the same proposals and graph give the same result. Each proposal moves to `validated`
+or `rejected_by_validator` with a reason code, checked in this order: `suppressed` (a human
+rejected the pair), `not_decision`, `stale` (a quoted body changed since, #180), `quotes_verbatim`
+(every span is the current text at its offsets, and both ends are quoted), `threshold` (the
+generator's own score against a threshold in `graph_config` that names its label set and date;
+**none is measured yet, so today nothing passes**), `no_explicit_path` (no explicit path of up to 3
+hops already joins the pair), `agreement` (two generators of different kinds), `cap` (per-node cap,
+after ranking; the cut is recorded). A validated proposal waits for a reviewer; `dg links promote`
+turns an accepted one into an `inferred` edge with extractor `proposal:<id>`. A human rejection of
+the pair, or a changed quoted body, retracts a promoted edge at once (ADR 0009 retraction).
+Both commands are SECURITY DEFINER functions: with the #172 roles `dg_app` runs them but still
+cannot validate or promote by itself. `dg status` shows counts by status and reason code, and the
+validator version. Answers do not yet show an edge's generators and quotes (part of #199 not built).
 
 ## Ingestion
 

@@ -130,3 +130,38 @@ Built in migration 0025 and `src/decision_graph/proposals.py`. Not yet built: an
   only `id`, `generator` and `status` — enough for `dg status` to count by generator and status.
 - **Snapshots** carry the table like any other. A reader-role export works while the table is
   empty and is refused once it isn't, rather than writing a snapshot without the evidence.
+
+## Design of the validator (issue #199) — text drafted for the owner's approval
+
+Built in migration 0028 and `src/decision_graph/validator.py` (`dg links validate | promote`).
+
+- **Where the rules live**: SQL in the database, version `proposal_validator_version()` (now
+  `1`), recorded on every decision as `decided_by = validator:<version>`. `validate_proposals()`
+  and `promote_proposals()` are SECURITY DEFINER functions owned by the schema owner; `dg_app`
+  may EXECUTE them and nothing else that validates. No model, no network.
+- **Rules and reason codes**, first failure wins: `suppressed`, `not_decision`, `stale` (a
+  `body_revision` of a quoted node after the proposal), `quotes_verbatim` (each span's
+  `node_id`/`field`/`start`/`end` gives exactly its `text` in the stored title or body, the
+  node is an end of the pair or a comment on one, and both ends are quoted), `threshold`,
+  `no_explicit_path` (explicit current edges of the Why + Impact walk types, ≤
+  `validator_max_depth` = 3 hops, either direction), `agreement`, `cap`.
+- **Thresholds are measured or absent**: `validator_threshold:<generator>` in `graph_config`,
+  whose note must name `labels=<set>` and a date. Absent means rejected. The score must be in
+  [0, 1]; it becomes the edge's relevance, and the 0001 gate (≥ 0.75, cap 4, no Decision) still
+  applies at promotion.
+- **Agreement**: `validator_min_generators` (2) distinct generator *kinds* (rule, embedding,
+  llm) — two rules count as one, unless `validator_agreement_by_kind` = 0.
+  `validator_solo:<generator>` = 1 lets one generator stand alone once its precision is measured.
+- **Cap**: pairs are ranked by number of supporting generators, then oldest proposal; a pair is
+  cut when an end already holds `inferred_edge_max_per_node` validated/accepted/promoted pairs.
+- **Promotion**: one edge per (unordered pair, type), from the lowest-id accepted proposal (or
+  validated, when `inferred_requires_human` = 0), extractor `proposal:<id>`. Every rule is
+  checked again first; a failure retracts the proposal.
+- **Automatic retraction** (ADR 0009 `retract_edge`): a human rejecting any proposal of the pair
+  (a promoted proposal may now move to `rejected_by_human`), or a new `body_revision` for a
+  quoted node, retracts the promoted edge and its supporters at once; `dg links validate` also
+  retracts what no longer quotes verbatim (a changed title). Retracting or ending an inferred
+  edge is no longer subject to the 0001 gate's relevance and cap checks.
+- **Not built**: showing an edge's generators and quotes in answers (the answering modules may
+  not read the quarantine; a reader-visible copy of the support is still to be designed), and a
+  review command (accept / reject).

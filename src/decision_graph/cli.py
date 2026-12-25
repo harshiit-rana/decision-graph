@@ -1174,6 +1174,18 @@ def cmd_status(args: argparse.Namespace) -> int:
         for line in proposals.status_lines(proposal_rows):
             print(line)
         print(dim("  Proposals are never walked: query, report, MCP and ask do not read them."))
+        from . import validator
+
+        try:
+            with conn.transaction():
+                reason_rows = validator.reason_counts(conn)
+                validator_version = validator.version(conn) if reason_rows is not None else ""
+        except psycopg.errors.InsufficientPrivilege:
+            reason_rows = None
+        if reason_rows is not None:
+            heading("Proposal validator (#199): by status and reason code")
+            for line in validator.status_lines(reason_rows, validator_version):
+                print(line)
 
     decisions = conn.execute("SELECT count(*) AS n FROM decision").fetchone()["n"]
     threads = conn.execute(
@@ -1225,9 +1237,15 @@ def cmd_context(args: argparse.Namespace, extra: list[str]) -> int:
 
 
 def cmd_links(args: argparse.Namespace, extra: list[str]) -> int:
-    from . import link_rules
+    """`propose` runs the #196 generators; `validate` / `promote` the #199 validator."""
+    rest = list(getattr(args, "rest", None) or [args.action, *extra])
+    if rest and rest[0] == "propose":
+        from . import link_rules
 
-    return link_rules.main(list(getattr(args, "rest", None) or [args.action, *extra]))
+        return link_rules.main(rest)
+    from . import validator
+
+    return validator.main(rest)
 
 
 def cmd_agent_instructions(args: argparse.Namespace, extra: list[str]) -> int:
@@ -1585,12 +1603,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     lk = sub.add_parser(
         "links",
-        help="propose relationship candidates into the quarantine (pending only; never an edge)",
-        epilog="dg links propose --generator rules [--dry-run] [--repo owner/name] [--rules a,b]. "
-               "Other flags (--min-shared-terms, --max-df, --window-days, --max-per-node, --depth) "
-               "are passed through.",
+        help="relationship proposals: propose candidates (pending only), validate them by fixed "
+             "rules, promote accepted ones",
+        epilog="dg links propose --generator rules [--dry-run] [--repo owner/name] [--rules a,b] "
+               "(#196; other flags such as --min-shared-terms are passed through) | "
+               "dg links validate | promote (#199; deterministic and versioned, no model runs).",
     )
-    lk.add_argument("action", choices=["propose"])
+    lk.add_argument("action", choices=["propose", "validate", "promote"])
     lk.set_defaults(fn=cmd_links, passthrough=True, forward_all=True)
 
     ai = sub.add_parser(

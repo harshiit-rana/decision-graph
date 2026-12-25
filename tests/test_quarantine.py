@@ -297,7 +297,9 @@ class QuarantineDbTest(unittest.TestCase):
         self.conn.execute(
             "INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier, extractor) "
             "VALUES (%s, %s, 'implemented_by', 'explicit', 'explicit', 'test')", (decision_node, pr))
-        statuses = ["pending", "rejected_by_human"]
+        # Since #199 a human rejection spreads at once: the still-pending supporters of the pair
+        # become rejected_by_validator (suppressed).
+        statuses = ["rejected_by_validator", "rejected_by_human"]
         ids = [self.propose(orphan, pr, "references", generator=f"rule:g{i}") for i in range(4)]
         self.move(ids[1], "rejected_by_human", by="octocat", reason="no")
         if self.privileged:

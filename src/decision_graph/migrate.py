@@ -100,6 +100,7 @@ SENTINELS: dict[str, str] = {
     # 0027 only adds an enum value (#202), probed like 0014.
     "0027": """EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
                 WHERE t.typname = 'node_type' AND e.enumlabel = 'external_ref')""",
+    "0028": "to_regprocedure('public.validate_proposals()') IS NOT NULL",
 }
 
 

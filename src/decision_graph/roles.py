@@ -61,7 +61,7 @@ COMMAND_ROLE: dict[str, str | None] = {
     "doctor": None,
     "roles": None,
     "ingest": APP,
-    "links": APP,  # writes pending proposals only (#196)
+    "links": APP,  # #196 propose writes pending proposals; #199 validate/promote run the SECURITY DEFINER validator
     "query": READER,
     "context": READER,
     "report": READER,
@@ -205,6 +205,10 @@ def grant_existing(conn) -> None:
         conn.execute(sql.SQL("REVOKE ALL ON proposed_edge FROM {r}").format(**fmt))
         conn.execute(sql.SQL("GRANT SELECT (id, generator, status) ON proposed_edge TO {r}").format(**fmt))
         conn.execute(sql.SQL("REVOKE DELETE, TRUNCATE ON proposed_edge FROM {a}").format(**fmt))
+    # The validator (#199, migration 0028) runs as the schema owner; the app may call it.
+    if conn.execute("SELECT to_regprocedure('public.validate_proposals()') AS f").fetchone()["f"] is not None:
+        conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION validate_proposals(), promote_proposals() TO {a}")
+                     .format(**fmt))
 
 
 # ---------------------------------------------------------------------------
