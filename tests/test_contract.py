@@ -375,6 +375,10 @@ V1_FIELDS = frozenset({
     # Added within v1 by #189: authored surviving lines, a separate signal beside the evidence.
     "authored", "lines", "people", "bots", "lines_via_identity", "unmapped", "identities",
     "lines_commit_not_in_graph",
+    # Added within v1 by #178 (kind "manifest"): the pre-edit decision manifest for given paths.
+    "order", "max_decisions", "max_attempts", "decisions_omitted", "attempts_omitted", "entries",
+    "record", "file_overlap", "decision", "attempt", "via", "on_default_branch", "resolved",
+    "rules_recorded", "owners", "decision_node_ids", "attempt_node_ids", "missing",
 })
 
 

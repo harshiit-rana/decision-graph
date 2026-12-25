@@ -544,6 +544,16 @@ def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_
     """The JSON for `--path`, and its exit code. `dg context --path` calls this too, so the two
     can't disagree. Raises path_query.PathError with the sentence for an unusable path, and
     line_query.LineError for an unusable `--authored` checkout."""
+    _r, doc, code = path_result_document(conn, path, repo_node_id=repo_node_id, depth=depth,
+                                         max_paths=max_paths, list_all=list_all, quotes=quotes,
+                                         command=command, authored_checkout=authored_checkout)
+    return doc, code
+
+
+def path_result_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_all: bool,
+                         quotes: str, command: str = "query", authored_checkout=None):
+    """(path_query.Result, its JSON, exit code): `path_document` with the Result kept, for the
+    pre-edit manifest (#178), which needs the commits the document only counts."""
     from . import path_query
 
     r = path_query.query(conn, path, repo_node_id=repo_node_id, max_depth=depth,
@@ -560,7 +570,7 @@ def path_document(conn, path: str, *, repo_node_id, depth: int, max_paths, list_
         from . import authored
 
         doc["authored"] = authored.doc(auth)
-    return doc, path_query.exit_code(r)
+    return r, doc, path_query.exit_code(r)
 
 
 def _authored(conn, r, checkout):

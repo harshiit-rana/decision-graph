@@ -200,9 +200,20 @@ def main(argv: list[str] | None = None) -> int:
         "record, as one JSON document (schema docs/schema/answer.v1.json, kind \"context\").",
     )
     parser.add_argument("query", nargs="?", help="#number, commit sha, or title")
-    parser.add_argument("--path", help="a file or directory instead (#150): the same document "
+    parser.add_argument("--path", nargs="+", metavar="PATH",
+                        help="a file or directory instead (#150): the same document "
                         "`dg query --path P --format json` prints, kind \"path\", with the budget "
-                        "applied")
+                        "applied. Two or more paths, or --manifest, give the pre-edit manifest "
+                        "(#178, kind \"manifest\")")
+    parser.add_argument("--manifest", action="store_true",
+                        help="with --path: the pre-edit manifest (#178) even for one path")
+    parser.add_argument("--format", choices=("json",), default="json",
+                        help="the output is always JSON; accepted so `--format json` reads as it "
+                        "does for `dg query`")
+    parser.add_argument("--max-decisions", type=int, default=None,
+                        help="manifest: keep at most N Decisions per path; the rest are counted")
+    parser.add_argument("--max-attempts", type=int, default=None,
+                        help="manifest: keep at most N attempts per path; the rest are counted")
     parser.add_argument("--repo", help="owner/name, when more than one repo is ingested")
     parser.add_argument("--depth", type=int, default=reasoning.DEFAULT_MAX_DEPTH)
     parser.add_argument("--max-paths", type=int, default=None,
@@ -227,11 +238,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     for name, value in (("--depth", args.depth), ("--max-paths", args.max_paths),
-                        ("--max-quote-chars", args.max_quote_chars)):
+                        ("--max-quote-chars", args.max_quote_chars),
+                        ("--max-decisions", args.max_decisions),
+                        ("--max-attempts", args.max_attempts)):
         if value is not None and value < 1:
             return fail(f"{name} {value} must be 1 or more")
     if (args.query is None) == (args.path is None):
         return fail("give one start: a #number, sha or title, or --path FILE_OR_DIRECTORY")
+    manifest_mode = args.path is not None and (args.manifest or len(args.path) > 1)
+    if args.manifest and args.path is None:
+        return fail("--manifest is for --path: the files you are about to change")
+    if not manifest_mode and (args.max_decisions is not None or args.max_attempts is not None):
+        return fail("--max-decisions and --max-attempts are for the manifest: give two or more "
+                    "paths, or --manifest")
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
         return fail("DATABASE_URL is not set")
@@ -245,12 +264,21 @@ def main(argv: list[str] | None = None) -> int:
             repo_node_id = retrieval.resolve_repo(conn, args.repo)
             if repo_node_id is None:
                 return fail(f"repo {args.repo!r} has not been ingested")
+        if manifest_mode:
+            from . import manifest
+
+            doc = manifest.build(conn, args.path, repo_node_id=repo_node_id, max_depth=args.depth,
+                                 max_paths=args.max_paths, max_quote_chars=args.max_quote_chars,
+                                 max_decisions=args.max_decisions,
+                                 max_attempts=args.max_attempts, quotes=args.quotes)
+            print(contract.dumps(doc))
+            return manifest.exit_code(doc)
         if args.path is not None:
             from . import path_query, query
 
             try:
                 doc, code = query.path_document(
-                    conn, args.path, repo_node_id=repo_node_id, depth=args.depth,
+                    conn, args.path[0], repo_node_id=repo_node_id, depth=args.depth,
                     max_paths=args.max_paths, list_all=True, quotes=args.quotes,
                     command="context")
             except path_query.PathError as exc:

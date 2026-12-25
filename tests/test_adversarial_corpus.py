@@ -231,11 +231,19 @@ class DiagramTest(unittest.TestCase):
         # Read from the source, so a `--format` added to any module is found, not only one added
         # to `dg query`. query's formats (text, json, mermaid, dot) all face the corpus in this
         # file. agent-instructions prints static text: its renderer takes the format and nothing
-        # else, so no repository text can reach it.
+        # else, so no repository text can reach it. `dg context --format` (#178) accepts only json,
+        # which is `contract.dumps`, the same JSON `dg query --format json` prints.
         # cli's one `--format` is `dg report --format html|json`: the page faces the corpus in
         # HtmlReportTest, and the JSON document in ReportJsonTest (#173).
-        self.assertEqual(modules_with_a_format_flag(), {"query", "agent_instructions", "cli"},
+        self.assertEqual(modules_with_a_format_flag(),
+                         {"query", "agent_instructions", "context", "cli"},
                          "a new --format flag: run its formats over the corpus here, then add it")
+        import re
+
+        from decision_graph import context as context_module
+
+        src = inspect.getsource(context_module.main)
+        self.assertRegex(src, re.compile(r'"--format", choices=\("json",\)'))
         self.assertEqual(list(inspect.signature(agent_instructions.render).parameters), ["fmt"])
 
     def test_hostile_text_changes_a_label_and_nothing_else(self) -> None:

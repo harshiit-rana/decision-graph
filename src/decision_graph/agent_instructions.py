@@ -7,10 +7,11 @@ would go stale the moment the graph changed, and because it would put text stran
 file the agent trusts as instructions. Nothing is written unless `--write PATH` is given, and then
 only to a path that does not exist yet or that holds a block this command wrote.
 
-They also don't promise what the tools can't do. The MCP tools take an artifact (an issue or pull
-request number, a commit sha, words from a title), not a file path: files are ingested (#148) and
-`dg query --path` reads them (#150), but no MCP tool takes a path yet. So the snippet tells the
-agent to start from the pull request or issue a commit or blame line points at.
+They also don't promise what the tools can't do. Five MCP tools take an artifact (an issue or pull
+request number, a commit sha, words from a title), not a file path. Since #178 one, `manifest`,
+takes file paths: it is `dg context --path A B` (the same Decisions `dg query --path` finds, plus
+failed attempts on those files), and says "absent" for a file with no history. A line still goes
+through git blame to its commit's pull request or issue.
 """
 
 from __future__ import annotations
@@ -36,11 +37,14 @@ This repository has a TraceMind graph of its recorded history: issues, pull requ
 commits, linked by what the repository itself says (closing keywords, references, merges). Use it
 before you change code you did not write, so you don't undo a decision someone already made.
 
-The `tracemind` MCP server has five read-only tools. They take an **artifact**, not a file path:
-`#1234`, a commit sha, or words from a title.
+The `tracemind` MCP server has six read-only tools. Five take an **artifact**, not a file path:
+`#1234`, a commit sha, or words from a title. `manifest` takes the file paths you are about to edit.
 
-- `context_pack`: start here. Everything recorded about one issue or pull request, plus `gaps`,
-  what the record does not say.
+- `manifest`: call it before you edit files. For each path, the Decisions behind the commits that
+  touched it, pull requests on it that ended without merging, reviewers, and what the record is
+  missing. A path with no history comes back `absent`: no record, not a clearance.
+- `context_pack`: start here when you have an issue or pull request. Everything recorded about it,
+  plus `gaps`, what the record does not say.
 - `why`: what led to it. `impact`: what it affected.
 - `prior_attempts`: call it before you propose something that sounds like it may have been tried
   and abandoned. An empty list is not evidence that nobody tried.

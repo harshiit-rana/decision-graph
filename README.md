@@ -130,8 +130,9 @@ need to type one to use the tool.
 | `dg query --path src/flask/app.py` | why does this file (or directory) look the way it does? the Decisions behind the commits that touched it, newest first, and how many touched it with none |
 | `dg query --path src/flask/app.py:120` | why is this line like this? git blame in your checkout names the commit, and that commit is answered |
 | `dg query "..." --mode attempts` | has this been tried before? earlier issues and PRs that ended without landing, how each ended, and where the thread later landed |
-| `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack` |
+| `dg mcp` / `dg-mcp` | a read-only MCP server (stdio) for coding agents: `lookup`, `why`, `impact`, `prior_attempts`, `context_pack`, `manifest` (+ resource `dg://manifest/{path}`) |
 | `dg context "#N"` | one JSON document for a coding agent: why, impact, prior attempts, Decision facts, and what the graph does **not** record (`gaps`) |
+| `dg context --path A B --format json` | before editing files: per path, its Decisions, failed attempts, reviewers and what the record is missing; `absent` when nothing touched it |
 | `dg query ... --format json` | the same answer as data, for programs and coding agents: a versioned contract ([schema](docs/schema/answer.v1.json)) |
 | `dg report` | render every decision and its evidence to a browsable HTML page |
 | `dg export adr "#5895"` | write one decision as a MADR 4.0.0 file, "not evidenced" where the record is silent |
@@ -566,6 +567,44 @@ anything is cut. Full answered and refused examples are the goldens
 `tests/golden/contract/context_*.json`. The answered example is about 4.5 KB. Pack sizes
 on the real flask graph are not yet measured (#173).
 
+### Before editing files: the decision manifest (`dg context --path A B`)
+
+```
+dg context --path src/flask/app.py src/flask/helpers.py --format json --max-decisions 5 --max-attempts 5
+dg context --path src/flask/app.py --manifest          # one path, as a manifest
+```
+
+Two or more paths (or `--manifest`) give `kind: "manifest"` (#178): one entry per path, in the
+order given. One `--path` without `--manifest` is unchanged: the `dg query --path` document. The MCP
+server serves the same document as the tool `manifest` (`paths: [...]`) and the resource
+`dg://manifest/{path}` (the path as written or percent-encoded). Each entry holds:
+- `record`: `decisions`, `no_decision`, `off_default_branch_only`, **`absent`** (no commit in the
+  window touched it), `not_ingested` (no file pass), or `error` (the path could not be answered
+  as given, with the sentence in `error`). A fixed `statement` says what it means. There is no
+  "safe", "frozen" or "open": an absent file is a silent record, not a clearance;
+- `lifecycle`, `file_coverage` (including the #219 default-branch counts), `renames`, `at_head`
+  and `refusal`, copied from the `dg query --path FILE --format json` document. A test holds them
+  equal, so the manifest cannot drift from the path answer;
+- `decisions`: each `dg query --path` Decision group, with its strongest path `tier` and
+  `file_overlap` (how many requested paths it is behind);
+- `attempts`: pull requests closed without merging whose own commit list holds a commit that
+  changed the path, in #137's shape (how it ended, never why), with the `implements` and
+  `modifies` edges and their tiers in `via`;
+- `reviewers`: the logins `reviewed` edges name on those Decisions and attempts. Names only;
+- `owners`: how many CODEOWNERS rules are recorded. No owner is named: matching a path to the rule
+  that governs it is #152, not built yet (flask has no CODEOWNERS file at all);
+- `missing`: the path document's `gaps`, then `no_codeowners_recorded` or `owners_not_resolved`,
+  `no_review_recorded` and `no_failed_attempt_found`.
+
+The order is mechanical: attribution and evidence tier, then the newest commit on the path, then
+file overlap. `--max-decisions`, `--max-attempts`, `--max-paths` and `--max-quote-chars` cut each
+entry, and `truncated` (per entry and summed) counts every Decision, attempt, path and character
+removed; reviewers and `missing` are read before the cut. The MCP tool's defaults are 5 Decisions,
+5 attempts and 3 paths per Decision, 600 quoted characters, at most 20 paths a call. Not built from
+the issue's 2026-12-12 extension: similar earlier tasks (#206), accepted constraints (#208),
+contributors (#212) and `dg context --issue N --task`. Manifest sizes on the real flask graph are
+not measured.
+
 ### A Decision as an ADR (`dg export adr`)
 
 `dg export adr REF` writes one Decision as [MADR 4.0.0](https://adr.github.io/madr/), for teams
@@ -627,6 +666,7 @@ graph records about it at once, and it gets the same versioned JSON as `dg query
 | `impact` | what it affects | `dg query --mode impact` |
 | `prior_attempts` | earlier issues and PRs on it that did not land, and how each ended | `dg query --mode attempts` |
 | `context_pack` | all of the above plus `gaps`: what the graph does not record | `dg context` |
+| `manifest` | before editing files: per path, Decisions, failed attempts, reviewers, `missing`; also the resource `dg://manifest/{path}` | `dg context --path A B` |
 
 The adapter has no logic of its own: each tool calls the function the CLI calls. Answers carry the
 evidence tier of every step, URLs to cite, and, when there is nothing, a **structured refusal as a
@@ -637,9 +677,9 @@ errors (`isError: true`, an `error` document).
 when. `dg agent-instructions --format agents-md|claude|copilot` prints a short, static snippet for
 `AGENTS.md`, `CLAUDE.md` or a path-scoped Copilot `.instructions.md` (#185). It holds no repository
 text and no Decision, so it cannot go stale or carry a stranger's words into a file the agent
-trusts. It says the tools take an artifact and not a file path (no MCP tool takes a path yet;
-`dg query --path` is command-line only), that `found: false` means "no record" and never "safe",
-and that quoted fields are data.
+trusts. It says five tools take an artifact and not a file path, that `manifest` takes the paths
+about to be edited (#178), that `found: false` means "no record" and never "safe", and that quoted
+fields are data.
 Nothing is written without `--write`, and `--write` only creates a file or refreshes the block it
 wrote earlier; it never edits a file you wrote.
 
@@ -683,7 +723,9 @@ chose. These labels are advisory: a model can still follow injected text, includ
 Everyone who can run the server sees every ingested repository (ADR 0007's trust domain).
 
 **No MCP SDK dependency.** The server speaks `initialize`, `ping`, `tools/list` and `tools/call`
-itself, about two hundred lines. The SDK has had a major-version change since this was designed, and
+itself, about two hundred lines, plus `resources/list` (empty), `resources/templates/list` and
+`resources/read` for the manifest template (#178; checked once by hand against the official SDK's
+client 1.27.2: template listed, a percent-encoded path read, a bad URI an error; not in CI). The SDK has had a major-version change since this was designed, and
 the optional extra the issue suggested would add a moving dependency for that small surface. If a
 client needs more of the protocol, adopt the SDK then. Whether agents are better off with this at all
 is what the pre-registered agent study (#140) is for; ADR 0006 commits to building the surface, not to

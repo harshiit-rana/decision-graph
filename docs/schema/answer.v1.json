@@ -26,6 +26,9 @@
       "$ref": "#/$defs/line_document"
     },
     {
+      "$ref": "#/$defs/manifest_document"
+    },
+    {
       "$ref": "#/$defs/error_document"
     }
   ],
@@ -1924,97 +1927,7 @@
           "type": "boolean"
         },
         "file_coverage": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "commits_touching",
-            "with_decision",
-            "only_through_other_thread",
-            "only_inferred",
-            "without_decision",
-            "graph_commits",
-            "commits_files_not_in_clone",
-            "commits_files_not_read",
-            "last_file_pass_at",
-            "last_file_pass_outcome",
-            "statement"
-          ],
-          "properties": {
-            "commits_touching": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "with_decision": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "only_through_other_thread": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "only_inferred": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "without_decision": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "graph_commits": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "commits_files_not_in_clone": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Commits in the graph whose changed files are unknown: not in the clone."
-            },
-            "commits_files_not_read": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Commits in the graph no file pass has read yet."
-            },
-            "last_file_pass_at": {
-              "$ref": "#/$defs/timestamp"
-            },
-            "last_file_pass_outcome": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "enum": [
-                "ok",
-                "clone_failed",
-                null
-              ]
-            },
-            "statement": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "The coverage line as fixed sentences with numbers. No repository text."
-            },
-            "renames_followed": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Rename hops followed; the commits under those paths are counted in commits_touching. Always present since #149; optional so earlier documents validate."
-            },
-            "default_branch_checked": {
-              "type": "boolean",
-              "description": "#219: whether the commits were checked against TraceMind's clone HEAD. Optional within v1."
-            },
-            "commits_off_default_branch": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "#219: commits that touched the path on pull request branches never reaching the default branch; not in any other count."
-            },
-            "off_default_branch_reaching_a_decision": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "#219: of those, how many reach a Decision (still not counted)."
-            }
-          }
+          "$ref": "#/$defs/path_file_coverage"
         },
         "decisions": {
           "type": "array",
@@ -2054,26 +1967,7 @@
               "type": "null"
             },
             {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "kind",
-                "message"
-              ],
-              "properties": {
-                "kind": {
-                  "enum": [
-                    "file_history_not_ingested",
-                    "path_not_in_history",
-                    "no_rationale_recorded",
-                    "only_off_default_branch"
-                  ]
-                },
-                "message": {
-                  "type": "string",
-                  "description": "Fixed system text for the kind."
-                }
-              }
+              "$ref": "#/$defs/path_refusal"
             }
           ]
         },
@@ -3247,6 +3141,690 @@
             "type": "string"
           },
           "description": "Fixed sentences with numbers and logins. No repository text, no email, no git author name."
+        }
+      }
+    },
+    "path_file_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commits_touching",
+        "with_decision",
+        "only_through_other_thread",
+        "only_inferred",
+        "without_decision",
+        "graph_commits",
+        "commits_files_not_in_clone",
+        "commits_files_not_read",
+        "last_file_pass_at",
+        "last_file_pass_outcome",
+        "statement"
+      ],
+      "properties": {
+        "commits_touching": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "with_decision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "only_through_other_thread": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "only_inferred": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "without_decision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "graph_commits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "commits_files_not_in_clone": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Commits in the graph whose changed files are unknown: not in the clone."
+        },
+        "commits_files_not_read": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Commits in the graph no file pass has read yet."
+        },
+        "last_file_pass_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "last_file_pass_outcome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ok",
+            "clone_failed",
+            null
+          ]
+        },
+        "statement": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The coverage line as fixed sentences with numbers. No repository text."
+        },
+        "renames_followed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Rename hops followed; the commits under those paths are counted in commits_touching. Always present since #149; optional so earlier documents validate."
+        },
+        "default_branch_checked": {
+          "type": "boolean",
+          "description": "#219: whether the commits were checked against TraceMind's clone HEAD. Optional within v1."
+        },
+        "commits_off_default_branch": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "#219: commits that touched the path on pull request branches never reaching the default branch; not in any other count."
+        },
+        "off_default_branch_reaching_a_decision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "#219: of those, how many reach a Decision (still not counted)."
+        }
+      }
+    },
+    "path_refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "message"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "file_history_not_ingested",
+            "path_not_in_history",
+            "no_rationale_recorded",
+            "only_off_default_branch"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "Fixed system text for the kind."
+        }
+      }
+    },
+    "manifest_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One Decision behind commits that touched the path: the `dg query --path` group, unchanged, with the two fields the ranking reads.",
+      "required": [
+        "tier",
+        "file_overlap",
+        "decision"
+      ],
+      "properties": {
+        "tier": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "explicit",
+                "corroborated",
+                "inferred"
+              ]
+            }
+          ],
+          "description": "The strongest evidence tier among the group's paths."
+        },
+        "file_overlap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many of the requested paths this Decision is behind."
+        },
+        "decision": {
+          "$ref": "#/$defs/path_decision"
+        }
+      }
+    },
+    "manifest_edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edge_id",
+        "edge_type",
+        "evidence_tier"
+      ],
+      "properties": {
+        "edge_id": {
+          "type": "integer"
+        },
+        "edge_type": {
+          "enum": [
+            "implements",
+            "modifies"
+          ]
+        },
+        "evidence_tier": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "explicit",
+                "corroborated",
+                "inferred"
+              ]
+            }
+          ]
+        },
+        "change": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "modifies only: what git recorded."
+        },
+        "file_node_id": {
+          "type": "integer",
+          "description": "modifies only."
+        }
+      }
+    },
+    "manifest_via": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A commit in the pull request's own commit list that changed the path.",
+      "required": [
+        "commit",
+        "committed_at",
+        "on_default_branch",
+        "edges"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/node"
+        },
+        "committed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "on_default_branch": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Null when it was not checked (no clone, #219)."
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_edge"
+          },
+          "description": "The implements edge, then the modifies edges."
+        }
+      }
+    },
+    "manifest_attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A pull request that ended without merging and lists a commit that changed the path. How it ended, never why.",
+      "required": [
+        "tier",
+        "file_overlap",
+        "attempt",
+        "via"
+      ],
+      "properties": {
+        "tier": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "explicit",
+                "corroborated",
+                "inferred"
+              ]
+            }
+          ],
+          "description": "The weakest edge on its strongest link to the path."
+        },
+        "file_overlap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "$ref": "#/$defs/attempt"
+        },
+        "via": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_via"
+          }
+        }
+      }
+    },
+    "manifest_reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A login a `reviewed` edge names on this path's Decisions or attempts. Names only.",
+      "required": [
+        "login",
+        "decision_node_ids",
+        "attempt_node_ids"
+      ],
+      "properties": {
+        "login": {
+          "type": "string"
+        },
+        "decision_node_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "attempt_node_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "manifest_owners": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What CODEOWNERS rules are recorded. `owners` stays empty until #152 matches a path to its governing rule.",
+      "required": [
+        "resolved",
+        "rules_recorded",
+        "owners",
+        "reason",
+        "detail"
+      ],
+      "properties": {
+        "resolved": {
+          "type": "boolean"
+        },
+        "rules_recorded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "enum": [
+            "no_codeowners_recorded",
+            "owners_not_resolved"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "description": "Fixed system text for the reason."
+        }
+      }
+    },
+    "manifest_missing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "path_not_in_history",
+            "file_history_not_ingested",
+            "file_history_stale",
+            "commit_files_unknown",
+            "commits_without_decision",
+            "decision_only_through_other_thread",
+            "inferred_only",
+            "renames_not_followed",
+            "renames_exact_only",
+            "rename_chain_cut",
+            "created_before_window",
+            "no_codeowners_recorded",
+            "owners_not_resolved",
+            "no_review_recorded",
+            "no_failed_attempt_found"
+          ],
+          "description": "The path document's gap codes, then the manifest's own."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Fixed system text for the code."
+        }
+      }
+    },
+    "manifest_truncation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decisions_omitted",
+        "attempts_omitted",
+        "paths_omitted",
+        "quote_chars_cut"
+      ],
+      "properties": {
+        "decisions_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paths_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "quote_chars_cut": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "manifest_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One requested path. The fields shared with kind \"path\" are that document's own, copied.",
+      "required": [
+        "query",
+        "path",
+        "match",
+        "record",
+        "statement",
+        "error",
+        "files",
+        "renames",
+        "at_head",
+        "lifecycle",
+        "file_coverage",
+        "refusal",
+        "decisions",
+        "attempts",
+        "owners",
+        "reviewers",
+        "missing",
+        "truncated"
+      ],
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The path as the caller gave it."
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "As matched: without a leading `./` or `/`, a trailing `/` or doubled `/`. Nothing is resolved."
+        },
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "file",
+            "directory",
+            null
+          ]
+        },
+        "record": {
+          "enum": [
+            "decisions",
+            "no_decision",
+            "off_default_branch_only",
+            "absent",
+            "not_ingested",
+            "error"
+          ],
+          "description": "What the record holds for the path. `absent`: no commit in the window touched it. Never a judgement about the code."
+        },
+        "statement": {
+          "type": "string",
+          "description": "Fixed system text for `record`."
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why the path could not be answered as given, for `record: error`."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "description": "The file nodes matched. The path is in `title` only: it is repository text, so `external_id` is null and `ref` is `file`."
+        },
+        "renames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path_rename"
+          },
+          "description": "Renames followed from the matched files (#149), earlier paths first, then later ones, nearest hop first. Only identical-content renames are recorded. Always present since #149; optional so earlier documents validate."
+        },
+        "at_head": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/at_head"
+            }
+          ],
+          "description": "Optional within v1 (added by #180)."
+        },
+        "lifecycle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/path_lifecycle"
+            }
+          ],
+          "description": "Optional within v1 (file lifecycle). Null for a directory, a refusal, or a file no commit touched."
+        },
+        "file_coverage": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/path_file_coverage"
+            }
+          ]
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/path_refusal"
+            }
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_decision"
+          },
+          "description": "Ranked: attribution, tier, newest touch, file overlap, id."
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_attempt"
+          },
+          "description": "Ranked: tier, most recently closed, file overlap, id."
+        },
+        "owners": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/manifest_owners"
+            }
+          ]
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_reviewer"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_missing"
+          }
+        },
+        "truncated": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/manifest_truncation"
+            }
+          ]
+        }
+      }
+    },
+    "manifest_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "`dg context --path A B --format json`, `dg context --path A --manifest`, the MCP tool `manifest` and the resource `dg://manifest/{path}` (issue #178): what the record holds about the files an agent is about to change.",
+      "required": [
+        "schema_version",
+        "kind",
+        "paths",
+        "repository_text_fields",
+        "order",
+        "budget",
+        "truncated",
+        "entries",
+        "caveats",
+        "quotes",
+        "provenance",
+        "coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "manifest"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "As the caller gave them."
+        },
+        "repository_text_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ordering rules, as fixed sentences."
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_paths",
+            "max_quote_chars",
+            "max_decisions",
+            "max_attempts"
+          ],
+          "properties": {
+            "max_paths": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "max_quote_chars": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "max_decisions": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "max_attempts": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "truncated": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/manifest_truncation"
+            }
+          ],
+          "description": "Null when nothing was cut; otherwise the sum over entries."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_entry"
+          },
+          "description": "One per requested path, in the order given."
+        },
+        "caveats": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quotes": {
+          "$ref": "#/$defs/quotes"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
         }
       }
     }

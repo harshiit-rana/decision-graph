@@ -1547,10 +1547,12 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser(
         "context",
         help="everything the graph evidences about one artifact, and its gaps, as JSON for agents",
-        epilog="Any other flag (--depth, --max-paths, --max-quote-chars, --repo) is passed through.",
+        epilog="Any other flag (--depth, --max-paths, --max-quote-chars, --repo, --manifest, "
+        "--max-decisions, --max-attempts, --format json) is passed through.",
     )
     c.add_argument("text", nargs="?", help="a #number, commit sha, or title")
-    c.add_argument("--path", help="a file or directory instead (#150)")
+    c.add_argument("--path", nargs="+", help="a file or directory instead (#150); two or more, or "
+                   "--manifest, give the pre-edit manifest (#178)")
     c.set_defaults(fn=cmd_context, passthrough=True, forward_all=True)
 
     ai = sub.add_parser(

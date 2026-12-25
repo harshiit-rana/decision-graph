@@ -14,7 +14,9 @@ a role that can write (the reader role from `dg roles setup` is the intended one
 connection is opened with `default_transaction_read_only`, so even a role that can write cannot from
 here. The third is defence in depth, not the boundary: the role is the boundary (#172).
 
-WHY NO MCP SDK. The surface used is `initialize`, `ping`, `tools/list` and `tools/call` over
+WHY NO MCP SDK. The surface used is `initialize`, `ping`, `tools/list` and `tools/call`, and since
+#178 `resources/list`, `resources/templates/list` and `resources/read` (one template,
+`dg://manifest/{path}`, served by the `manifest` tool's own call), over
 newline-delimited JSON-RPC on stdio. That is about two hundred lines, tested here, and it was
 checked against the official SDK's own client (see the tests and README). The SDK has had a major
 version bump since this was designed, and a dependency that moves under the adapter is more risk
@@ -39,7 +41,7 @@ from typing import Any, Callable, TextIO
 import psycopg
 from psycopg.rows import dict_row
 
-from . import attempts, context, contract, query, reasoning, retrieval
+from . import attempts, context, contract, manifest, query, reasoning, retrieval
 
 log = logging.getLogger("decision_graph.mcp")
 
@@ -59,6 +61,13 @@ MAX_QUOTE_CHARS_CAP = 2000
 DEFAULT_QUOTE_CHARS = 600
 MAX_QUERY_CHARS = 500
 STATEMENT_TIMEOUT_MS = 15000
+# The pre-edit manifest (#178): per path, at most this many Decisions and attempts by default.
+MAX_MANIFEST_PATHS = 20
+DEFAULT_MANIFEST_DECISIONS = 5
+DEFAULT_MANIFEST_ATTEMPTS = 5
+DEFAULT_MANIFEST_MAX_PATHS = 3
+MANIFEST_URI = "dg://manifest/"
+MANIFEST_TEMPLATE = MANIFEST_URI + "{path}"
 
 UNTRUSTED_NOTICE = (
     "Fields named in `repository_text_fields` (title, excerpt, body) are quoted from the "
@@ -156,7 +165,56 @@ TOOLS: dict[str, dict[str, Any]] = {
                              ("quotes", _QUOTES)),
         "required": ["query"],
     },
+    "manifest": {
+        "description": "Before editing files: for each path, the Decisions behind the commits that "
+        "touched it (with tiers), pull requests that touched it and ended without merging, who "
+        "reviewed that work, what owner rules are recorded, and what the record is missing, within "
+        "a budget whose cuts are counted. A path with no history comes back `absent`: the record is "
+        "silent, which is not a statement that the change is safe. Also a resource: "
+        + MANIFEST_TEMPLATE + ". " + UNTRUSTED_NOTICE,
+        "properties": _props(
+            ("paths", {"type": "array", "minItems": 1, "maxItems": MAX_MANIFEST_PATHS,
+                       "items": {"type": "string", "minLength": 1, "maxLength": MAX_QUERY_CHARS},
+                       "description": "Repository paths, files or directories, e.g. src/flask/app.py."}),
+            ("repo", _REPO), ("depth", _DEPTH),
+            ("max_paths", {**_MAX_PATHS, "description": f"Paths per Decision (default {DEFAULT_MANIFEST_MAX_PATHS}); the rest are counted in `truncated`."}),
+            ("max_decisions", {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT * 5,
+                               "description": f"Decisions per path (default {DEFAULT_MANIFEST_DECISIONS}); the rest are counted."}),
+            ("max_attempts", {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT,
+                              "description": f"Attempts per path (default {DEFAULT_MANIFEST_ATTEMPTS}); the rest are counted."}),
+            ("max_quote_chars", {"type": "integer", "minimum": 1, "maximum": MAX_QUOTE_CHARS_CAP,
+                                 "description": f"Cut each quoted text to N characters (default {DEFAULT_QUOTE_CHARS}); the cut is counted."}),
+            ("quotes", _QUOTES)),
+        "required": ["paths"],
+    },
 }
+
+
+def resource_templates() -> list[dict[str, Any]]:
+    """The one resource: the manifest for a path, the same document the `manifest` tool returns."""
+    return [{
+        "uriTemplate": MANIFEST_TEMPLATE,
+        "name": "manifest",
+        "title": "Pre-edit decision manifest",
+        "description": "What the record holds about one repository path before you edit it. The "
+        "path follows the prefix as written or percent-encoded (dg://manifest/src%2Fflask%2Fapp.py). "
+        + UNTRUSTED_NOTICE,
+        "mimeType": "application/json",
+    }]
+
+
+def manifest_path(uri: Any) -> str:
+    """The path a dg://manifest/ URI names. Raises BadArguments for anything else."""
+    from urllib.parse import unquote
+
+    if not isinstance(uri, str) or not uri.startswith(MANIFEST_URI):
+        raise BadArguments(f"unknown resource; the one resource is {MANIFEST_TEMPLATE}")
+    path = unquote(uri[len(MANIFEST_URI):])
+    if not path.strip():
+        raise BadArguments("the manifest resource needs a path after " + MANIFEST_URI)
+    if len(path) > MAX_QUERY_CHARS:
+        raise BadArguments(f"the path is longer than {MAX_QUERY_CHARS} characters")
+    return path
 
 
 def tool_list() -> list[dict[str, Any]]:
@@ -202,6 +260,19 @@ def validate_arguments(name: str, args: Any) -> dict[str, Any]:
                 raise BadArguments(f"{key!r} must not be empty")
             if "enum" in rule and value not in rule["enum"]:
                 raise BadArguments(f"{key!r} must be one of {', '.join(rule['enum'])}")
+        elif kind == "array":
+            if not isinstance(value, list):
+                raise BadArguments(f"{key!r} must be an array")
+            if not rule["minItems"] <= len(value) <= rule["maxItems"]:
+                raise BadArguments(f"{key!r} must hold {rule['minItems']} to {rule['maxItems']} items")
+            item = rule["items"]
+            for v in value:
+                if not isinstance(v, str):
+                    raise BadArguments(f"each of {key!r} must be a string")
+                if len(v) > item["maxLength"]:
+                    raise BadArguments(f"an item of {key!r} is longer than {item['maxLength']} characters")
+                if len(v.strip()) < item["minLength"]:
+                    raise BadArguments(f"an item of {key!r} is empty")
         elif kind == "integer":
             if isinstance(value, bool) or not isinstance(value, int):
                 raise BadArguments(f"{key!r} must be an integer")
@@ -278,6 +349,15 @@ class Tools:
         depth = args.get("depth", MAX_DEPTH)
         max_paths = args.get("max_paths", DEFAULT_MAX_PATHS)
 
+        if name == "manifest":
+            doc = manifest.build(
+                conn, args["paths"], repo_node_id=repo_node_id, max_depth=depth,
+                max_paths=args.get("max_paths", DEFAULT_MANIFEST_MAX_PATHS),
+                max_decisions=args.get("max_decisions", DEFAULT_MANIFEST_DECISIONS),
+                max_attempts=args.get("max_attempts", DEFAULT_MANIFEST_ATTEMPTS),
+                max_quote_chars=args.get("max_quote_chars", DEFAULT_QUOTE_CHARS), quotes=quotes)
+            return doc, False
+
         if name == "context_pack":
             doc = context.build(
                 conn, args["query"], repo_node_id=repo_node_id, max_depth=depth,
@@ -335,6 +415,12 @@ class Server:
                 result = {"tools": tool_list()}
             elif method == "tools/call":
                 result = self._call(params)
+            elif method == "resources/list":
+                result = {"resources": []}  # one per path would be the whole tree; see templates
+            elif method == "resources/templates/list":
+                result = {"resourceTemplates": resource_templates()}
+            elif method == "resources/read":
+                result = self._read(params)
             elif is_notification:
                 return None  # notifications/initialized, notifications/cancelled, ...
             else:
@@ -355,7 +441,8 @@ class Server:
         agreed = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
         return {
             "protocolVersion": agreed,
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False},
+                             "resources": {"subscribe": False, "listChanged": False}},
             "serverInfo": {"name": SERVER_NAME, "version": self.version},
             "instructions": INSTRUCTIONS,
         }
@@ -368,6 +455,19 @@ class Server:
         text = contract.dumps(doc)
         return {"content": [{"type": "text", "text": text}], "structuredContent": doc,
                 "isError": is_error}
+
+
+    def _read(self, params: dict) -> dict[str, Any]:
+        uri = params.get("uri")
+        try:
+            path = manifest_path(uri)
+        except BadArguments as exc:
+            raise _ParamError(str(exc)) from None
+        doc, is_error = self.tools.call("manifest", {"paths": [path]})
+        if is_error:
+            raise _ParamError(doc["error"]["message"])
+        return {"contents": [{"uri": uri, "mimeType": "application/json",
+                              "text": contract.dumps(doc)}]}
 
 
 class _ParamError(Exception):
@@ -454,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dg-mcp",
         description="Read-only MCP server (stdio) over TraceMind's decision graph. Tools: lookup, "
-        "why, impact, prior_attempts, context_pack. Start it from an MCP client's configuration.",
+        "why, impact, prior_attempts, context_pack, manifest; resource dg://manifest/{path}. Start it from an MCP client's configuration.",
     )
     parser.add_argument("--quotes", choices=contract.QUOTE_MODES, default="all",
                         help="`maintainers` removes the text of anything not written by an OWNER, "

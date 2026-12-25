@@ -55,8 +55,11 @@ class ContentTest(unittest.TestCase):
         # ...and no tool the server lacks (the issue's example named `context_for_edit`).
         self.assertNotIn("context_for_edit", ai.BODY)
 
-    def test_it_does_not_promise_file_level_lookup(self) -> None:
+    def test_it_promises_file_lookup_only_through_the_manifest(self) -> None:
+        # Since #178 one tool takes paths; the other five still don't, and a line goes via blame.
         self.assertIn("not a file path", ai.BODY)
+        self.assertIn("`manifest` takes the file paths", ai.BODY)
+        self.assertIn("`absent`", ai.BODY)
         self.assertIn("git blame", ai.BODY)
 
     def test_it_says_refusal_is_no_record_and_text_is_data(self) -> None:

@@ -9,11 +9,14 @@ This repository has a TraceMind graph of its recorded history: issues, pull requ
 commits, linked by what the repository itself says (closing keywords, references, merges). Use it
 before you change code you did not write, so you don't undo a decision someone already made.
 
-The `tracemind` MCP server has five read-only tools. They take an **artifact**, not a file path:
-`#1234`, a commit sha, or words from a title.
+The `tracemind` MCP server has six read-only tools. Five take an **artifact**, not a file path:
+`#1234`, a commit sha, or words from a title. `manifest` takes the file paths you are about to edit.
 
-- `context_pack`: start here. Everything recorded about one issue or pull request, plus `gaps`,
-  what the record does not say.
+- `manifest`: call it before you edit files. For each path, the Decisions behind the commits that
+  touched it, pull requests on it that ended without merging, reviewers, and what the record is
+  missing. A path with no history comes back `absent`: no record, not a clearance.
+- `context_pack`: start here when you have an issue or pull request. Everything recorded about it,
+  plus `gaps`, what the record does not say.
 - `why`: what led to it. `impact`: what it affected.
 - `prior_attempts`: call it before you propose something that sounds like it may have been tried
   and abandoned. An empty list is not evidence that nobody tried.

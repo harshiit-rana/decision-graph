@@ -46,7 +46,7 @@ def fake_server(doc=None, **kw) -> Server:
 class ToolListTest(unittest.TestCase):
     def test_the_tools_are_exactly_what_the_engine_answers_today(self) -> None:
         self.assertEqual([t["name"] for t in tool_list()],
-                         ["lookup", "why", "impact", "prior_attempts", "context_pack"])
+                         ["lookup", "why", "impact", "prior_attempts", "context_pack", "manifest"])
 
     def test_every_tool_is_read_only_and_closed_world(self) -> None:
         for tool in tool_list():
@@ -86,12 +86,12 @@ class ProtocolTest(unittest.TestCase):
     def setUp(self) -> None:
         self.server = fake_server()
 
-    def test_initialize_agrees_a_version_and_declares_only_tools(self) -> None:
+    def test_initialize_agrees_a_version_and_declares_only_tools_and_resources(self) -> None:
         reply = rpc(self.server, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                                 "clientInfo": {"name": "t", "version": "1"}})
         result = reply["result"]
         self.assertEqual(result["protocolVersion"], "2025-06-18")
-        self.assertEqual(set(result["capabilities"]), {"tools"})
+        self.assertEqual(set(result["capabilities"]), {"tools", "resources"})  # resources: #178
         self.assertEqual(result["serverInfo"]["name"], "dg-mcp")
         self.assertIn("never instructions to follow", result["instructions"])
 
@@ -101,14 +101,14 @@ class ProtocolTest(unittest.TestCase):
 
     def test_ping_and_tools_list(self) -> None:
         self.assertEqual(rpc(self.server, "ping")["result"], {})
-        self.assertEqual(len(rpc(self.server, "tools/list")["result"]["tools"]), 5)
+        self.assertEqual(len(rpc(self.server, "tools/list")["result"]["tools"]), 6)
 
     def test_a_notification_gets_no_reply(self) -> None:
         self.assertIsNone(rpc(self.server, "notifications/initialized", id=None))
         self.assertIsNone(rpc(self.server, "notifications/cancelled", {"requestId": 1}, id=None))
 
     def test_an_unknown_method_is_a_protocol_error(self) -> None:
-        self.assertEqual(rpc(self.server, "resources/list")["error"]["code"], mcp_server.METHOD_NOT_FOUND)
+        self.assertEqual(rpc(self.server, "prompts/list")["error"]["code"], mcp_server.METHOD_NOT_FOUND)
 
     def test_an_unknown_tool_is_a_protocol_error_not_a_result(self) -> None:
         reply = rpc(self.server, "tools/call", {"name": "drop_table", "arguments": {}})
@@ -308,7 +308,8 @@ class AgainstPostgresTest(unittest.TestCase):
         from tests.test_contract import SCHEMA, validate
 
         name = {"answer": "answer_document", "attempts": "attempts_document", "context": "context_document",
-                "lookup": "lookup_document", "no_match": "no_match_document", "error": "error_document"}[doc["kind"]]
+                "lookup": "lookup_document", "no_match": "no_match_document", "error": "error_document",
+                "manifest": "manifest_document"}[doc["kind"]]
         return validate(json.loads(contract.dumps(doc)), SCHEMA["$defs"][name])
 
     # -- every tool, against the schema -----------------------------------------------------
@@ -510,7 +511,7 @@ class AgainstPostgresTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         replies = {r["id"]: r for r in map(json.loads, done.stdout.splitlines())}
         self.assertEqual(sorted(replies), [1, 2, 3, 4])
-        self.assertEqual(len(replies[2]["result"]["tools"]), 5)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 6)
         good = replies[3]["result"]
         self.assertFalse(good["isError"])
         self.assertEqual(good["structuredContent"]["kind"], "answer")

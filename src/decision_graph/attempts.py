@@ -105,22 +105,31 @@ def find_attempts(conn, query: str, *, repo_node_id: int | None = None,
     )
     found: list[Attempt] = []
     for c in candidates:
-        closure = trace.closure_fact(conn, c.node_id)
-        if closure is None:
+        a = ended(conn, c)
+        if a is None:
             continue
-        url_row = conn.execute("SELECT url FROM node WHERE id = %s", (c.node_id,)).fetchone()
-        landed = [
-            Landed(r["id"], r["external_id"], r["title"], r["url"], r["merged_at"])
-            for r in conn.execute(_LANDED_SQL, (c.node_id,)).fetchall()
-        ]
-        found.append(Attempt(
-            candidate=c, url=url_row["url"] if url_row else None, ending=closure.kind,
-            closed_at=closure.closed_at, last_word=closure.last_word, landed_in=landed,
-            closer=closure.closer,
-        ))
+        found.append(a)
         if len(found) >= limit:
             break
     return found
+
+
+def ended(conn, c: retrieval.Candidate) -> Attempt | None:
+    """The attempt `c` is, if it ended without landing; else None. Shared by the lexical search
+    above and the pre-edit manifest (#178), which finds its candidates by file instead."""
+    closure = trace.closure_fact(conn, c.node_id)
+    if closure is None:
+        return None
+    url_row = conn.execute("SELECT url FROM node WHERE id = %s", (c.node_id,)).fetchone()
+    landed = [
+        Landed(r["id"], r["external_id"], r["title"], r["url"], r["merged_at"])
+        for r in conn.execute(_LANDED_SQL, (c.node_id,)).fetchall()
+    ]
+    return Attempt(
+        candidate=c, url=url_row["url"] if url_row else None, ending=closure.kind,
+        closed_at=closure.closed_at, last_word=closure.last_word, landed_in=landed,
+        closer=closure.closer,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -186,28 +195,31 @@ def render(query: str, attempts: list[Attempt], *, out) -> None:
 # ---------------------------------------------------------------------------
 
 
-def document(query: str, attempts: list[Attempt]) -> dict:
+def attempt_doc(a: Attempt) -> dict:
     from . import contract
 
-    def attempt_doc(a: Attempt) -> dict:
-        c = a.candidate
-        said = a.last_word
-        return {
-            "start": {**contract.node_doc(c.node_id, c.node_type, c.external_id, c.title, a.url),
-                      "match": c.match},
-            "ending": a.ending,
-            "closed_at": a.closed_at,
-            "closed_by": contract.closer_doc(a.closer),
-            "last_word": None if said is None else {
-                "body": said.body, "author_association": said.association, "at": said.at,
-                "caveat": contract.LAST_WORD_CAVEAT,
-            },
-            "landed_in": [
-                {**contract.node_doc(l.node_id, "pull_request", l.external_id, l.title, l.url),
-                 "merged_at": l.merged_at}
-                for l in a.landed_in
-            ],
-        }
+    c = a.candidate
+    said = a.last_word
+    return {
+        "start": {**contract.node_doc(c.node_id, c.node_type, c.external_id, c.title, a.url),
+                  "match": c.match},
+        "ending": a.ending,
+        "closed_at": a.closed_at,
+        "closed_by": contract.closer_doc(a.closer),
+        "last_word": None if said is None else {
+            "body": said.body, "author_association": said.association, "at": said.at,
+            "caveat": contract.LAST_WORD_CAVEAT,
+        },
+        "landed_in": [
+            {**contract.node_doc(l.node_id, "pull_request", l.external_id, l.title, l.url),
+             "merged_at": l.merged_at}
+            for l in a.landed_in
+        ],
+    }
+
+
+def document(query: str, attempts: list[Attempt]) -> dict:
+    from . import contract
 
     return {
         "schema_version": contract.SCHEMA_VERSION,
