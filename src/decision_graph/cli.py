@@ -1224,6 +1224,12 @@ def cmd_context(args: argparse.Namespace, extra: list[str]) -> int:
     return context.main(_forwarded(args, extra))
 
 
+def cmd_links(args: argparse.Namespace, extra: list[str]) -> int:
+    from . import link_rules
+
+    return link_rules.main(list(getattr(args, "rest", None) or [args.action, *extra]))
+
+
 def cmd_agent_instructions(args: argparse.Namespace, extra: list[str]) -> int:
     from . import agent_instructions
 
@@ -1570,6 +1576,16 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--path", nargs="+", help="a file or directory instead (#150); two or more, or "
                    "--manifest, give the pre-edit manifest (#178)")
     c.set_defaults(fn=cmd_context, passthrough=True, forward_all=True)
+
+    lk = sub.add_parser(
+        "links",
+        help="propose relationship candidates into the quarantine (pending only; never an edge)",
+        epilog="dg links propose --generator rules [--dry-run] [--repo owner/name] [--rules a,b]. "
+               "Other flags (--min-shared-terms, --max-df, --window-days, --max-per-node, --depth) "
+               "are passed through.",
+    )
+    lk.add_argument("action", choices=["propose"])
+    lk.set_defaults(fn=cmd_links, passthrough=True, forward_all=True)
 
     ai = sub.add_parser(
         "agent-instructions",

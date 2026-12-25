@@ -1073,8 +1073,25 @@ MCP tool or `dg ask` reads; a test fails if one names it. An `inferred` edge mus
 for the same pair that a reviewer **accepted** after the validator passed it (`validated` is
 enough only if the owner sets `graph_config.inferred_requires_human` to 0). A pair a human
 rejected can't be proposed again by any generator. `dg status` counts proposals by generator and
-status. No generator and no validator exist yet (#199), so on every graph today the counts are
-zero and there are no inferred edges.
+status. The deterministic rules below (#196) are the only generator; no validator exists yet
+(#199), so there are no inferred edges.
+
+### Deterministic relationship candidates: `dg links propose` (#196)
+
+`dg links propose --generator rules` runs fixed rules over the ingested record and writes what
+they find to the quarantine as `pending` proposals, through `proposals.write()` only; it never
+writes an edge, and ingestion does not run it. Each rule is its own generator, so precision can
+be measured per rule: `rule:rare_terms` (≥ 3 shared words whose document frequency is at most
+max(2, 2 % of the repository's issues and pull requests)), `rule:error_signature` (the same
+exception name, error message or traceback frame, under the same frequency cap),
+`rule:shared_files` (an issue names a path a pull request or commit modified within 90 days) and
+`rule:same_author_window` (same author within 90 days, only alongside another rule). Pairs an
+explicit path already joins within 3 hops are skipped; at most 5 candidates per node per rule are
+kept and the rest are counted as cut. Every proposal's evidence holds the exact terms, signatures
+or paths that fired and verbatim spans with offsets. Re-running writes nothing new. `--dry-run`
+computes the figures in a read-only transaction. `rule:identifier_mention` is not built: the
+graph has no symbol table. The figures are counts of candidates, not of relationships: how many
+are right is unknown until they are checked against labelled pairs (#201).
 
 ## Ingestion
 

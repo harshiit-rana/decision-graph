@@ -1,6 +1,8 @@
 """Relationship proposal -- STUBBED, and since #195 it can only reach the quarantine.
 
-`propose()` returns nothing yet: no rule, embedding or model runs. What is built is everything
+`propose()` returns nothing: ingestion runs no rule, embedding or model. The deterministic rules
+(#196) are their own command, `dg links propose --generator rules` (`link_rules.py`), run after
+ingestion and writing to the same quarantine through `proposals.write()`. What is built here is everything
 around it, because that is the part that carries risk. An ungated inference path is the failure
 mode the PRD calls out by name -- inferred edges treated as fact.
 

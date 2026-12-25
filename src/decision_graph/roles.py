@@ -61,6 +61,7 @@ COMMAND_ROLE: dict[str, str | None] = {
     "doctor": None,
     "roles": None,
     "ingest": APP,
+    "links": APP,  # writes pending proposals only (#196)
     "query": READER,
     "context": READER,
     "report": READER,
