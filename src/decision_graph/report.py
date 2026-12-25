@@ -541,3 +541,67 @@ in place.</footer>
 </script>
 </body></html>
 """
+
+
+# ---------------------------------------------------------------------------
+# `dg report --format json` (#173): the same read as the page, as data
+# ---------------------------------------------------------------------------
+
+REPORT_SCHEMA_VERSION = 1
+
+
+def _iso(value):
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+def _evidence_doc(e: dict) -> dict:
+    return {
+        "edge_type": e["edge_type"],
+        "evidence_tier": e["evidence_tier"],
+        "extractor": e["extractor"],
+        "direction": "out" if e["outward"] else "in",
+        "other": {"type": e["other_type"], "ref": e["other_ref"],
+                  "title": e["other_title"], "url": e["other_url"]},
+    }
+
+
+def _authors_doc(block: dict) -> dict:
+    def person(r):
+        return {"login": r["login"], "n": r["n"]}
+    return {"total": block["total"], "authors": block["authors"],
+            "people": [person(r) for r in block["people"]],
+            "bots": [person(r) for r in block["bots"]],
+            "top": person(block["top"]) if block["top"] else None}
+
+
+def document(data: dict, repo: str) -> dict:
+    """`collect`'s data as a JSON document (docs/schema/report.v1.json). Nothing is computed
+    here that the page doesn't show: the two are one read, rendered twice."""
+    decisions = []
+    for d in data["decisions"]:
+        nid = d["node_id"]
+        decisions.append({
+            "node_id": nid,
+            "status": d["status"],
+            "title": d["title"],
+            "thread_key": d["thread_key"],
+            "decided_at": _iso(d["decided_at"]),
+            "source": None if d["source_type"] is None else {
+                "type": d["source_type"], "ref": d["source_ref"], "url": d["source_url"]},
+            "credited": data["annotations"].get(nid),
+            "reviewers": list(data["reviewers"].get(nid, [])),
+            "evidence": [_evidence_doc(e) for e in data["evidence"].get(nid, [])],
+        })
+    return {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "kind": "report",
+        "repository": repo,
+        "generated_at": _iso(data["generated_at"]),
+        # Fields that carry text written in the repository, not by TraceMind (as in answer.v1).
+        "repository_text_fields": ["title"],
+        "coverage": {k: int(v) for k, v in data["coverage"].items()},
+        "tiers": [{"tier": t["tier"], "edges": int(t["edges"])} for t in data["tiers"]],
+        "decisions": decisions,
+        "concentration": {k: _authors_doc(v) for k, v in data["concentration"].items()},
+        "unexplained": data.get("unexplained"),
+    }

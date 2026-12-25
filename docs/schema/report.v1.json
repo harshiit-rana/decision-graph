@@ -1,0 +1,609 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/harshiit-rana/decision-graph/docs/schema/report.v1.json",
+  "title": "TraceMind report document, version 1 (`dg report --format json`, #173)",
+  "description": "The same read `dg report` renders as a page (report.collect), as data. Counts only; fields named in repository_text_fields carry text written in the repository. Additions within v1 are optional fields only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "repository",
+    "generated_at",
+    "repository_text_fields",
+    "coverage",
+    "tiers",
+    "decisions",
+    "concentration",
+    "unexplained"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "report"
+    },
+    "repository": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "repository_text_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clusters",
+        "decisions",
+        "pull_requests",
+        "issues",
+        "commits"
+      ],
+      "properties": {
+        "clusters": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decisions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pull_requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "commits": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tier",
+          "edges"
+        ],
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "edges": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "status",
+          "title",
+          "thread_key",
+          "decided_at",
+          "source",
+          "credited",
+          "reviewers",
+          "evidence"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "ref",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "credited": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "edge_type",
+                "evidence_tier",
+                "extractor",
+                "direction",
+                "other"
+              ],
+              "properties": {
+                "edge_type": {
+                  "type": "string"
+                },
+                "evidence_tier": {
+                  "enum": [
+                    "explicit",
+                    "corroborated",
+                    "inferred"
+                  ]
+                },
+                "extractor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "direction": {
+                  "enum": [
+                    "out",
+                    "in"
+                  ]
+                },
+                "other": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "ref",
+                    "title",
+                    "url"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "concentration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decisions",
+        "merged_prs"
+      ],
+      "properties": {
+        "decisions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "authors",
+            "people",
+            "bots",
+            "top"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "authors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "people": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "n"
+                ],
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "bots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "n"
+                ],
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "top": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "login",
+                    "n"
+                  ],
+                  "properties": {
+                    "login": {
+                      "type": "string"
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "merged_prs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "authors",
+            "people",
+            "bots",
+            "top"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "authors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "people": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "n"
+                ],
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "bots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "n"
+                ],
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "top": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "login",
+                    "n"
+                  ],
+                  "properties": {
+                    "login": {
+                      "type": "string"
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "unexplained": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "rule",
+            "commits",
+            "commits_without_decision",
+            "files",
+            "files_total",
+            "directories",
+            "directories_total",
+            "commits_files_not_in_clone",
+            "commits_files_not_read",
+            "default_branch_checked",
+            "commits_off_default_branch"
+          ],
+          "properties": {
+            "computed": {
+              "const": true
+            },
+            "rule": {
+              "type": "string"
+            },
+            "commits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commits_without_decision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "commits",
+                  "with_decision",
+                  "only_through_other_thread",
+                  "only_inferred",
+                  "without_decision"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "commits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "with_decision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "only_through_other_thread": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "only_inferred": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "without_decision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "files_total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "directories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "commits",
+                  "with_decision",
+                  "only_through_other_thread",
+                  "only_inferred",
+                  "without_decision"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "commits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "with_decision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "only_through_other_thread": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "only_inferred": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "without_decision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "directories_total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commits_files_not_in_clone": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commits_files_not_read": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "default_branch_checked": {
+              "type": "boolean"
+            },
+            "commits_off_default_branch": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "rule",
+            "detail"
+          ],
+          "properties": {
+            "computed": {
+              "const": false
+            },
+            "rule": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

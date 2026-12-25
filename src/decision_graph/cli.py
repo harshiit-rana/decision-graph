@@ -1305,6 +1305,19 @@ def cmd_report(args: argparse.Namespace) -> int:
     data = report.collect(conn, repo_node_id)
     conn.close()
 
+    if getattr(args, "format", "html") == "json":
+        # #173: the same read as the page, as a document (docs/schema/report.v1.json). An empty
+        # graph is still a document, with no Decisions in it, not an error.
+        from . import contract
+
+        text = contract.dumps(report.document(data, repo))
+        if args.output:
+            Path(args.output).write_text(text, encoding="utf-8")
+            print(f"{green('wrote')} {args.output}", file=sys.stderr)
+        else:
+            sys.stdout.write(text)
+        return 0
+
     if not data["decisions"]:
         # Not an error. The rubric refusing to assert anything is a real state of this
         # system, and a page saying so is more useful than a failure that implies breakage.
@@ -1549,6 +1562,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--repo", help="owner/name (defaults to TARGET_REPO from .env)")
     r.add_argument("--output", help="where to write it (default: decision-graph-report.html)")
     r.add_argument("--open", action="store_true", help="open it in a browser afterwards")
+    r.add_argument("--format", choices=("html", "json"), default="html",
+                   help="html (default) writes the page; json prints the same data as a document "
+                        "(docs/schema/report.v1.json) to stdout, or to --output")
     r.set_defaults(fn=cmd_report)
 
     return p
