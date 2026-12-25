@@ -375,6 +375,12 @@ def _unexplained_html(u: dict | None) -> str:
     gap = (f" Changed files are unknown for {unknown} commits in the graph "
            f"({u['commits_files_not_in_clone']} not in the clone, {u['commits_files_not_read']} not "
            "read yet), so these counts can be low.") if unknown else ""
+    if not u.get("default_branch_checked"):
+        gap += (" Not checked against the default branch (TraceMind has no clone here), so the "
+                "counts can include commits from pull requests that never merged.")
+    elif u.get("commits_off_default_branch"):
+        gap += (f" Not counted: {u['commits_off_default_branch']} commits on pull request branches "
+                "that never reached the default branch (#219).")
     return f"""
 <h2>Where the record explains nothing</h2>
 <div class="stats">

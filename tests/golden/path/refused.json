@@ -24,6 +24,9 @@
     "commits_files_not_in_clone": 1,
     "commits_files_not_read": 0,
     "renames_followed": 0,
+    "default_branch_checked": false,
+    "commits_off_default_branch": 0,
+    "off_default_branch_reaching_a_decision": 0,
     "last_file_pass_at": "2026-07-01T00:00:00+00:00",
     "last_file_pass_outcome": "ok",
     "statement": []

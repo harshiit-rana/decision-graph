@@ -421,6 +421,23 @@ rewriting anything.
     changelog tool, so it reads `path_deleted`. `src/urllib3/connection.py` is still there. Of
     the 66 files ever under `src/urllib3/`, 35 are at HEAD.
 
+### Only commits on the default branch are counted (#219)
+
+The graph holds every commit a pull request lists. That includes PRs that closed unmerged, and
+the branch commits of squash-merged or rebased PRs, which would otherwise be counted again beside
+their squash.
+- File-level answers count only commits reachable from TraceMind's clone HEAD. That covers
+  `--path` coverage, the lifecycle, the Decision groups and the report's "explains nothing"
+  table.
+- The rest are counted apart: "Not counted: N commits on pull request branches that never
+  reached the default branch". JSON `file_coverage.commits_off_default_branch`.
+- A path that appears only on such branches gets its own refusal, `only_off_default_branch`.
+- With no clone, every commit is kept and the answer says it wasn't checked.
+- On the scratch ingests (not adjudicated): flask has 270 of 402 file-touching commits off the
+  default branch, and urllib3 has 1,236 of 1,405 (it squash-merges). On flask,
+  `docs/web-security.rst` went from "1 of 6" to "1 of 3": three of its commits came from PRs
+  #5722, #5864 and #5876, which closed unmerged.
+
 ### Why is this line like this? (`--path FILE:LINE`)
 
 ```

@@ -65,6 +65,12 @@ REFUSALS = {
         "window records why they were made. The rubric needs a motivating issue and merged work "
         "in the same conversation."
     ),
+    "only_off_default_branch": (
+        "Every commit the graph holds for this path is on a pull request branch that never reached "
+        "the default branch (it was not merged, or was squashed or rebased into another commit "
+        "that didn't touch this path), as TraceMind's clone records it. So nothing on the default "
+        "branch, in the ingested window, explains it."
+    ),
 }
 RENAMES_CAVEAT = (
     "Renames are followed only where git recorded identical content at the new path in one "
@@ -167,6 +173,11 @@ class Result:
     renamed_files: dict[int, dict[str, Any]] = field(default_factory=dict)  # node id -> file row
     rename_chain_cut: bool = False
     at_head: dict[str, Any] | None = None  # evidence_changes.head_check (#180)
+    # #219: commits that touched the path but aren't reachable from the clone's HEAD (an unmerged
+    # pull request, or the branch commits of a squash-merged or rebased one). Kept apart: never
+    # in `touches`, so never in a count, a lifecycle event or a Decision group.
+    off_branch: list[Touch] = field(default_factory=list)
+    branch_check: dict[str, Any] = field(default_factory=lambda: {"checked": False, "reason": "not_run"})
 
     def count(self, kind: str | None) -> int:
         return sum(1 for t in self.touches if t.best == kind)
@@ -427,11 +438,34 @@ def query(conn, text: str, *, repo_node_id: int | None = None,
             "SELECT n.id AS node_id, f.path, n.url FROM file f JOIN node n ON n.id = f.node_id "
             "WHERE n.id = ANY(%s)", (list(windows),)).fetchall()}
     touches = touching_commits(conn, [f["node_id"] for f in files], windows)
+    touches, off_branch, branch_check = split_by_branch(conn, repo_node_id, touches)
     groups = attribute(conn, touches, max_depth=max_depth, max_paths=max_paths)
-    refusal = None if groups else "no_rationale_recorded"
+    attribute(conn, off_branch, max_depth=max_depth, max_paths=None)  # for their own count only
+    refusal = None if groups else ("only_off_default_branch" if off_branch and not touches
+                                   else "no_rationale_recorded")
     at_head = check_head(conn, repo_node_id, files, renames, renamed_files)
     return Result(text, path, match, repo_node_id, files, history, touches, groups, refusal,
-                  renames, renamed_files, cut, at_head)
+                  renames, renamed_files, cut, at_head, off_branch, branch_check)
+
+
+def split_by_branch(conn, repo_node_id: int | None, touches: list[Touch]
+                    ) -> tuple[list[Touch], list[Touch], dict[str, Any]]:
+    """(on the default branch, not on it, what was checked), by TraceMind's clone HEAD (#219).
+
+    The graph holds every commit a pull request lists, merged or not, and the branch commits of
+    a squash-merged PR beside the squash. Only the clone can tell them apart. With no clone,
+    every commit is kept and the check says it wasn't made: a count that may be high, said so.
+    """
+    from . import drift
+
+    if not touches:
+        return touches, [], {"checked": False, "reason": "no_commits"}
+    shas, info = drift.mainline(conn, repo_node_id)
+    if shas is None:
+        return touches, [], {"checked": False, **info}
+    on = [t for t in touches if t.sha in shas]
+    off = [t for t in touches if t.sha not in shas]
+    return on, off, {"checked": True, "head": info["head"]}
 
 
 def check_head(conn, repo_node_id, files, renames, renamed_files) -> dict[str, Any]:
@@ -575,7 +609,27 @@ def coverage_counts(r: Result) -> dict[str, int]:
         "commits_files_not_in_clone": h["not_in_clone"],
         "commits_files_not_read": h["not_read"],
         "renames_followed": len(r.renames),
+        "default_branch_checked": bool(r.branch_check.get("checked")),
+        "commits_off_default_branch": len(r.off_branch),
+        "off_default_branch_reaching_a_decision": sum(1 for t in r.off_branch if t.best is not None),
     }
+
+
+def branch_statement(r: Result) -> list[str]:
+    """#219, fixed sentences: what the count leaves out for not being on the default branch."""
+    if not r.touches and not r.off_branch:
+        return []
+    if not r.branch_check.get("checked"):
+        return ["Not checked against the default branch (TraceMind has no clone here), so the count "
+                "can include commits from pull requests that never merged, or the branch commits "
+                "of a squash-merged one."]
+    n = len(r.off_branch)
+    if not n:
+        return []
+    k = sum(1 for t in r.off_branch if t.best is not None)
+    return [f"Not counted: {render.plural(n, 'commit')} on pull request branches that never reached "
+            f"the default branch (unmerged, or squashed or rebased into another commit); "
+            f"{k} of them reach a Decision."]
 
 
 def coverage_statement(r: Result) -> list[str]:
@@ -590,6 +644,7 @@ def coverage_statement(r: Result) -> list[str]:
     if c["only_through_other_thread"] or c["only_inferred"]:
         lines.append(f"Not counted: {c['only_through_other_thread']} that reach one only through "
                      f"another thread, {c['only_inferred']} only by inferred edges.")
+    lines.extend(branch_statement(r))
     unknown = c["commits_files_not_in_clone"] + c["commits_files_not_read"]
     lines.append(f"Changed files unknown for {unknown} of the {c['graph_commits']} commits in the "
                  f"graph ({c['commits_files_not_in_clone']} not in the clone, "
@@ -815,8 +870,10 @@ def render_text(conn, r: Result, *, list_all: bool, verbose: bool = False, out=N
     p(render.dim(f"    {RENAMES_CAVEAT}"))
     p()
 
-    if r.refusal == "no_rationale_recorded":
-        p(render.bold("  No Decision — and that is a result, not a failure"))
+    if r.refusal in ("no_rationale_recorded", "only_off_default_branch"):
+        p(render.bold("  No Decision — and that is a result, not a failure"
+                      if r.refusal == "no_rationale_recorded"
+                      else "  Only on pull request branches that never reached the default branch"))
         for line in _wrap(REFUSALS[r.refusal]):
             p(f"    {line}")
         p()

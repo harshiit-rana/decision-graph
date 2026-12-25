@@ -341,6 +341,8 @@ V1_FIELDS = frozenset({
     # Added within v1 by #158: how much a Decision's files changed after it landed. A count.
     "drift", "computed", "landed_at", "files", "later_commits", "later_commits_by_other_decisions",
     "other_decisions", "commits", "credited",
+    # Added within v1 by #219: commits on pull request branches that never reached the default branch.
+    "default_branch_checked", "commits_off_default_branch", "off_default_branch_reaching_a_decision",
 })
 
 

@@ -70,6 +70,7 @@ def collect(conn, repo_node_id: int, *, limit: int = 15,
     files = {r["node_id"]: r["path"] for r in rows}
     urls = {r["node_id"]: r["url"] for r in rows}
     touches = path_query.touching_commits(conn, list(files))
+    touches, off_branch, branch_check = path_query.split_by_branch(conn, repo_node_id, touches)
     path_query.attribute(conn, touches, max_depth=max_depth, max_paths=None)
     by_id = {t.node_id: t for t in touches}
     direct: dict[int, set[int]] = {}
@@ -112,4 +113,7 @@ def collect(conn, repo_node_id: int, *, limit: int = 15,
         "directories": [r.doc() for r in dir_rows[:limit]], "directories_total": len(dir_rows),
         "commits_files_not_in_clone": history["not_in_clone"],
         "commits_files_not_read": history["not_read"],
+        # #219: the same default-branch rule as `dg query --path`.
+        "default_branch_checked": bool(branch_check.get("checked")),
+        "commits_off_default_branch": len(off_branch),
     }

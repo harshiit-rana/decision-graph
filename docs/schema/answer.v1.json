@@ -1978,6 +1978,20 @@
               "type": "integer",
               "minimum": 0,
               "description": "Rename hops followed; the commits under those paths are counted in commits_touching. Always present since #149; optional so earlier documents validate."
+            },
+            "default_branch_checked": {
+              "type": "boolean",
+              "description": "#219: whether the commits were checked against TraceMind's clone HEAD. Optional within v1."
+            },
+            "commits_off_default_branch": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "#219: commits that touched the path on pull request branches never reaching the default branch; not in any other count."
+            },
+            "off_default_branch_reaching_a_decision": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "#219: of those, how many reach a Decision (still not counted)."
             }
           }
         },
@@ -2030,7 +2044,8 @@
                   "enum": [
                     "file_history_not_ingested",
                     "path_not_in_history",
-                    "no_rationale_recorded"
+                    "no_rationale_recorded",
+                    "only_off_default_branch"
                   ]
                 },
                 "message": {
