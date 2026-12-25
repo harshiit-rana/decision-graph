@@ -226,9 +226,11 @@ def find_candidates(
     # "test"), so with no type named a file never starts a walk: no walk follows `modifies`, and a
     # path match would only push the artifact the person meant down the list. Asking about a path
     # is #150's to add, on purpose, by naming the type. A `symbol` (#194) is a path and a name, and
-    # no walk follows `modifies_symbol`, so the same holds; `::text`, so a database without 0031 works.
+    # no walk follows `modifies_symbol`, so the same holds. A `declared_decision` (#187) is a file's
+    # own statement, not recorded history: no walk reads it, so it never starts one either.
+    # Compared as text so a database without 0031/0033 still answers.
     type_filter = ("AND node_type = ANY(%(types)s)" if node_types
-                   else "AND node_type::text NOT IN ('file', 'symbol')")
+                   else "AND node_type::text NOT IN ('file', 'symbol', 'declared_decision')")
     repo_filter = "AND repo_node_id = %(repo)s" if repo_node_id is not None else ""
     params = {
         "q": cleaned,

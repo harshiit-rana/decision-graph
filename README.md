@@ -1235,6 +1235,29 @@ That checks the code against its rule. It does not show the rule is what a reade
 this function look like this" wants, and 30 pairs from one repository are not a measured error
 rate.
 
+### What the repository declares in files (#187)
+
+The resource `declared`, after `files`, reads ADR files and import-linter contracts from the same
+clone at the default branch's HEAD. ADRs: `*.md` directly under a directory named `adr`, `adrs`,
+`decisions`, `decision-records` or `architecture-decisions` (not README, index or templates),
+parsed as MADR or adr-tools for title, status and date, kept as written. Contracts:
+`.importlinter`, `setup.cfg` and `pyproject.toml` at the top level. The clone is blob-less, so
+reading a file downloads its blob: only those candidates' blobs are fetched, and counted.
+
+Each becomes a `declared_decision` node, **not a Decision** (ADR 0003: a Decision is landed work;
+a file saying "we decided" is a statement). Its status word is set only when the status text
+begins with proposed, accepted, rejected, deprecated or superseded. Its links are only what the
+text states: a full github.com URL to an issue, PR or commit of this repository, or a full sha,
+as `mentions` edges. A bare `#N` is not read, because GitHub doesn't autolink it in a committed
+file and "ADR #3" is not issue 3. Nothing is linked by similarity. Every different version seen is
+kept in `declared_revision`, with the commit that last changed the file. An edit that drops a
+link ends that edge, and a deleted file is marked absent.
+
+No walk reads these nodes or `mentions`, and a query naming no type never starts from one, so
+**no answer changes**. `dg status` shows counts only. Measured 2026-12-25 (`eval/DECLARED_PREVALENCE.md`):
+0 of 27 candidate repositories, flask and urllib3 included, have an ADR directory or an
+import-linter config, so on them the pass reads nothing. It is tested on a seeded repository.
+
 ### Edges follow edits (#121)
 
 Re-reading an artifact re-derives the edges its text yields, and withdraws the ones it no

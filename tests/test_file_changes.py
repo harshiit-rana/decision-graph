@@ -131,7 +131,9 @@ class RunOrderTest(unittest.TestCase):
              unittest.mock.patch.object(run, "postprocess",
                                         side_effect=lambda ctx, **k: order.append("postprocess")), \
              unittest.mock.patch.object(run.files, "ingest_files",
-                                        side_effect=files_side_effect or (lambda ctx, rid: order.append("files"))):
+                                        side_effect=files_side_effect or (lambda ctx, rid: order.append("files"))), \
+             unittest.mock.patch.object(run.declared, "ingest_declared",
+                                        side_effect=lambda ctx, rid, **k: order.append("declared")):
             code = run._ingest_locked(conn, settings, resources=list(run.DEFAULT_RESOURCES),
                                       max_pages=None, reconcile=False, synthesize=True)
         order.append(f"exit {code}")
@@ -139,8 +141,10 @@ class RunOrderTest(unittest.TestCase):
 
     def test_files_comes_last(self) -> None:
         order = self.run_ingest()
-        self.assertEqual(order[-3:], ["postprocess", "files", "exit 0"])
-        self.assertNotIn("files", order[:-3])
+        # The declared pass (#187) reads the same clone, after it.
+        self.assertEqual(order[-4:], ["postprocess", "files", "declared", "exit 0"])
+        self.assertNotIn("files", order[:-4])
+        self.assertNotIn("declared", order[:-4])
 
     def test_a_failing_file_pass_still_had_its_decisions(self) -> None:
         def boom(ctx, rid):

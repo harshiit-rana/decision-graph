@@ -1120,6 +1120,14 @@ def cmd_status(args: argparse.Namespace) -> int:
         for line in symbols.status_lines(symbol_passes, dim=dim, yellow=yellow):
             print(line)
 
+    from . import declared  # #187
+
+    declared_passes = declared.latest_passes(conn)
+    if declared_passes:
+        heading("Declared in the repository (ADR files, import-linter contracts, #187)")
+        for line in declared.status_lines(declared_passes, dim, yellow):
+            print(line)
+
     # The reference queue, where the two things that look alike are worth telling apart:
     # a row waiting for a target that has not been ingested is the bounded window working,
     # while a row the parser no longer produces is an obsolete claim that would fire if

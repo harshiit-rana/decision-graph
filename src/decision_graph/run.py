@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
-from . import cross_repo, cursors, db, extractors, files, inference, locking, symbols, synthesis, threads
+from . import cross_repo, cursors, db, declared, extractors, files, inference, locking, symbols, synthesis, threads
 from .config import Settings
 from .cursors import Strategy
 from .extractors import Context
@@ -104,7 +104,7 @@ def _ingest_locked(
             conn.commit()
 
         for resource in resources:
-            if resource in ("files", "symbols"):
+            if resource in ("files", "symbols", "declared"):
                 continue  # after post-processing, below
             log.info("--- %s ---", resource)
             _ingest_resource(ctx, resource, run_id, max_pages)
@@ -128,6 +128,12 @@ def _ingest_locked(
             # file pass has read, so it runs after it; nothing else depends on it.
             log.info("--- symbols ---")
             symbols.ingest_symbols(ctx, run_id)
+        if "declared" in resources:
+            # ADR files and import-linter contracts at HEAD, from the same clone (#187). Last, for
+            # the reason files is late: nothing else depends on it. The files pass has just
+            # fetched the clone when it ran, so this one doesn't fetch again.
+            log.info("--- declared ---")
+            declared.ingest_declared(ctx, run_id, sync="files" not in resources)
 
     except RateLimitExhausted as exc:
         conn.commit()  # cursors are already consistent; keep the progress
@@ -444,7 +450,8 @@ def schedule_loop(
     return 0
 
 
-DEFAULT_RESOURCES = ["issues", "commits", "releases", "codeowners", "wiki", "workflows", "files"]
+DEFAULT_RESOURCES = ["issues", "commits", "releases", "codeowners", "wiki", "workflows", "files",
+                     "declared"]
 
 
 def main(argv: list[str] | None = None) -> int:

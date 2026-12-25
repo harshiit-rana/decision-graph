@@ -104,6 +104,7 @@ SENTINELS: dict[str, str] = {
     # 0031 (#194) holds its enum values and the tables that use them as two transactions in one
     # file; the second part's table is the probe, so a half-applied file is applied again.
     "0031": "to_regclass('public.symbol_ingestion_pass') IS NOT NULL",
+    "0033": "to_regclass('public.declared_decision') IS NOT NULL",
 }
 
 

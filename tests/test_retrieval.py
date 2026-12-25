@@ -425,7 +425,10 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
     # not addressable by design.
     # A `symbol` (#194) is printed by nothing yet (only dg status counts them), so there is no
     # rendered form to type back. The query surface that prints one must move it out of here.
-    NOT_ADDRESSABLE = {"decision", "symbol"}
+    # A `declared_decision` (#187) is never printed: no walk reaches one (its only edges are
+    # `mentions`), untyped retrieval skips it, and `dg status` prints counts only. If a renderer
+    # ever names one, it needs a shape here and a way back in.
+    NOT_ADDRESSABLE = {"decision", "symbol", "declared_decision"}
 
     # A `file` (#148) is printed by `dg query --path` (#150) as its path, and that is what
     # resolves it: typed back into `--path`. Untyped retrieval still never starts from one, on
