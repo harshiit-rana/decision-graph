@@ -35,6 +35,8 @@ from typing import Sequence
 
 import psycopg
 
+from .refs import CROSS_REPO_EXTRACTORS
+
 log = logging.getLogger(__name__)
 
 DEFAULT_MAX_DEPTH = 3  # §5.1: v1 traversals are shallow (2-3 hops)
@@ -80,6 +82,20 @@ IMPACT_EDGES: tuple[str, ...] = (
 
 MODE_EDGES = {Mode.WHY: WHY_EDGES, Mode.IMPACT: IMPACT_EDGES}
 
+# References to another repository (#202) are `references` edges carrying one of these
+# extractors. Impact walks them whatever the mode's edge set says (what one repository affects
+# in another is the question multi-repository use asks). A Why walk never crosses them: a
+# reason in repository B is not why an artifact in repository A exists, and threads and
+# Decisions stay within one repository (migration 0011). They are listed beside a Why answer
+# instead, as `related_elsewhere`.
+#
+# Expressed as an extra clause beside the tag filter, with `references` added to Impact's types
+# for that walk only, so `_WALK_SQL` keeps its shape (tests format it directly).
+_CROSS_CLAUSE = {
+    Mode.WHY: "AND NOT (e.extractor = ANY(%(cross)s::text[]))",
+    Mode.IMPACT: "AND (e.edge_type <> 'references' OR e.extractor = ANY(%(cross)s::text[]))",
+}
+
 
 @dataclass(frozen=True)
 class Step:
@@ -109,6 +125,11 @@ class NodeRef:
     # The conversation cluster this node belongs to (nodes.thread_key). Carried so a path can say
     # where it LEFT the start artifact's own thread (issue #129).
     thread_key: str | None = None
+    # Which repository the node belongs to (#202): its repo_node_id, and that repository's
+    # "owner/name". For an `external_ref` stub, repository is the slug it names and
+    # repo_node_id is None.
+    repo_node_id: int | None = None
+    repository: str | None = None
 
 
 @dataclass(frozen=True)
@@ -184,6 +205,29 @@ class Path:
         return max((s.evidence_tier for s in self.steps), key=lambda t: TIER_ORDER[t])
 
 
+@dataclass(frozen=True)
+class Related:
+    """One cross-repository reference touching a Why answer's start node (#202).
+
+    Listed beside the answer, never part of it: the walk did not cross it, and nothing in it is
+    a reason for the start artifact. `outgoing` means the start's own text wrote the reference.
+    """
+
+    edge_id: int
+    edge_type: str
+    extractor: str
+    evidence_tier: str
+    source_ref: str | None
+    outgoing: bool
+    node_id: int
+    node: NodeRef
+    ingested: bool
+
+    @property
+    def closing_keyword(self) -> bool:
+        return self.extractor == "cross_repo_closing_keyword"
+
+
 @dataclass
 class Answer:
     mode: Mode
@@ -196,6 +240,9 @@ class Answer:
     # COUNTED here rather than dropped silently. Every renderer says so.
     max_paths: int | None = None
     paths_omitted: int = 0
+    # Cross-repository references at the start node, for a Why answer only (#202). Empty for
+    # Impact, which walks them as ordinary steps.
+    related_elsewhere: list[Related] = field(default_factory=list)
 
     @property
     def found(self) -> bool:
@@ -309,13 +356,17 @@ def _walk(
     max_depth: int,
     as_of: datetime | None,
     as_recorded: datetime | None = None,
+    mode: Mode = Mode.WHY,
 ) -> list[Path]:
     """One pass of the traversal. `allow_inferred` is the ONLY difference between passes."""
     # Explicit-only is expressed as tag = 'explicit'. Per the 0001 invariant that is
     # exactly {explicit, corroborated} by tier, which is what §5.3 step 1 asks for.
     tag_clause = "" if allow_inferred else "AND e.tag = 'explicit'"
+    types = list(edge_types)
+    if mode is Mode.IMPACT and "references" not in types:
+        types.append("references")  # cross-repository ones only, by _CROSS_CLAUSE
     sql = _WALK_SQL.format(
-        tag_clause=tag_clause,
+        tag_clause=f"{tag_clause} {_CROSS_CLAUSE[mode]}",
         time_clause=_CURRENT_CLAUSE if as_recorded is None else _RECORDED_CLAUSE,
     )
 
@@ -323,10 +374,11 @@ def _walk(
         sql,
         {
             "start": start,
-            "types": list(edge_types),
+            "types": types,
             "max_depth": max_depth,
             "as_of": as_of,
             "recorded": as_recorded,
+            "cross": list(CROSS_REPO_EXTRACTORS),
         },
     ).fetchall()
 
@@ -353,25 +405,103 @@ def _walk(
             (list(edge_ids),),
         ).fetchall()
     }
-    nodes = {
-        n["id"]: NodeRef(
-            node_type=n["node_type"],
-            title=n["title"],
-            external_id=n["external_id"],
-            url=n["url"],
-            thread_key=n["thread_key"],
-        )
-        for n in conn.execute(
-            "SELECT id, node_type, title, external_id, url, thread_key FROM node WHERE id = ANY(%s)",
-            (list(node_ids),),
-        ).fetchall()
-    }
+    nodes = node_refs(conn, node_ids)
 
     return [
         Path(
             node_ids=list(r["path_nodes"]),
             steps=[edges[eid] for eid in r["path_edges"]],
             nodes={nid: nodes.get(nid, NodeRef()) for nid in r["path_nodes"]},
+        )
+        for r in rows
+    ]
+
+
+_NODE_SQL = """
+SELECT n.id, n.node_type::text AS node_type, n.title, n.external_id, n.url, n.thread_key,
+       n.repo_node_id, r.external_id AS repository
+FROM node n LEFT JOIN node r ON r.id = n.repo_node_id
+WHERE n.id = ANY(%s)
+"""
+
+
+def _repository_of(n) -> str | None:
+    if n["node_type"] == "external_ref":
+        # A stub names its repository in its own identity: owner/repo#N or owner/repo@sha.
+        key = n["external_id"] or ""
+        return key.split("#", 1)[0].split("@", 1)[0] or None
+    if n["node_type"] == "repository":
+        return n["external_id"]
+    return n["repository"]
+
+
+def node_refs(conn: psycopg.Connection, node_ids) -> dict[int, NodeRef]:
+    return {
+        n["id"]: NodeRef(
+            node_type=n["node_type"],
+            title=n["title"],
+            external_id=n["external_id"],
+            url=n["url"],
+            thread_key=n["thread_key"],
+            repo_node_id=n["repo_node_id"],
+            repository=_repository_of(n),
+        )
+        for n in conn.execute(_NODE_SQL, (list(node_ids),)).fetchall()
+    }
+
+
+def _within_repository(path: Path, repo_node_id: int | None) -> bool:
+    """Does a Why path stay in the start's repository? (#202)
+
+    The walk already refuses cross-repository edges; this is the guard that does not trust
+    the edge's label. Nodes with no repository (people, the repository node) are not a
+    crossing. A start with no repository has nothing to compare, so everything passes.
+    """
+    if repo_node_id is None:
+        return True
+    return all(
+        path.ref(nid).repo_node_id in (None, repo_node_id)
+        and path.ref(nid).node_type != "external_ref"
+        for nid in path.node_ids
+    )
+
+
+_RELATED_SQL = """
+SELECT e.id, e.edge_type::text AS edge_type, e.extractor, e.evidence_tier::text AS evidence_tier,
+       e.source_ref, e.src_node_id = %(start)s AS outgoing,
+       CASE WHEN e.src_node_id = %(start)s THEN e.dst_node_id ELSE e.src_node_id END AS other
+FROM edge e
+WHERE (e.src_node_id = %(start)s OR e.dst_node_id = %(start)s)
+  AND e.extractor = ANY(%(cross)s::text[])
+  AND e.tag = 'explicit'
+  AND {time_clause}
+ORDER BY e.id
+"""
+
+
+def related_elsewhere(
+    conn: psycopg.Connection,
+    start_node_id: int,
+    *,
+    as_of: datetime | None = None,
+    as_recorded: datetime | None = None,
+) -> list[Related]:
+    """Cross-repository references at `start_node_id`, one hop, both directions (#202)."""
+    rows = conn.execute(
+        _RELATED_SQL.format(
+            time_clause=_CURRENT_CLAUSE if as_recorded is None else _RECORDED_CLAUSE),
+        {"start": start_node_id, "cross": list(CROSS_REPO_EXTRACTORS), "as_of": as_of,
+         "recorded": as_recorded},
+    ).fetchall()
+    if not rows:
+        return []
+    refs = node_refs(conn, {r["other"] for r in rows})
+    return [
+        Related(
+            edge_id=r["id"], edge_type=r["edge_type"], extractor=r["extractor"],
+            evidence_tier=r["evidence_tier"], source_ref=r["source_ref"],
+            outgoing=r["outgoing"], node_id=r["other"], node=refs.get(r["other"], NodeRef()),
+            ingested=refs.get(r["other"], NodeRef()).node_type != "external_ref",
         )
         for r in rows
     ]
@@ -422,11 +552,23 @@ def reason(
 ) -> Answer:
     """Answer a Why or Impact query, honouring the §5.3 explicit-first fallback order."""
     row = conn.execute(
-        "SELECT node_type FROM node WHERE id = %s", (start_node_id,)
+        "SELECT node_type, repo_node_id FROM node WHERE id = %s", (start_node_id,)
     ).fetchone()
     start_type = row["node_type"] if row else None
+    start_repo = row["repo_node_id"] if row else None
 
     edge_types = MODE_EDGES[mode]
+    related = (
+        related_elsewhere(conn, start_node_id, as_of=as_of, as_recorded=as_recorded)
+        if mode is Mode.WHY else []
+    )
+
+    def keep(paths: list[Path]) -> list[Path]:
+        return [
+            p for p in paths
+            if _is_answer(mode, start_type, p)
+            and (mode is not Mode.WHY or _within_repository(p, start_repo))
+        ]
 
     # Pass 1 — explicit (and corroborated) only.
     explicit_paths = _walk(
@@ -437,8 +579,9 @@ def reason(
         max_depth=max_depth,
         as_of=as_of,
         as_recorded=as_recorded,
+        mode=mode,
     )
-    answers = [p for p in explicit_paths if _is_answer(mode, start_type, p)]
+    answers = keep(explicit_paths)
 
     if answers:
         # §5.3 step 3: an explicit route exists, so inferred edges are excluded from
@@ -454,6 +597,7 @@ def reason(
             ),
             max_paths=max_paths,
             paths_omitted=omitted,
+            related_elsewhere=related,
         )
 
     # Pass 2 — the gap-bridging fallback. Reached only because pass 1 found nothing.
@@ -466,8 +610,9 @@ def reason(
         max_depth=max_depth,
         as_of=as_of,
         as_recorded=as_recorded,
+        mode=mode,
     )
-    fallback_answers = [p for p in fallback_paths if _is_answer(mode, start_type, p)]
+    fallback_answers = keep(fallback_paths)
 
     if not fallback_answers:
         return Answer(
@@ -476,6 +621,7 @@ def reason(
             paths=[],
             used_inferred_fallback=True,
             explanation="no path found, explicit or inferred",
+            related_elsewhere=related,
         )
 
     kept, omitted = _bounded(fallback_answers, max_paths)
@@ -490,4 +636,5 @@ def reason(
         ),
         max_paths=max_paths,
         paths_omitted=omitted,
+        related_elsewhere=related,
     )

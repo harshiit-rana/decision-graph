@@ -29,6 +29,7 @@ import sys
 
 from . import trace
 from .reasoning import Answer, Mode, Path
+from .refs import CROSS_REPO_CLOSING, CROSS_REPO_EXTRACTORS
 from .trace import TIER_STRENGTH
 
 
@@ -93,10 +94,31 @@ def phrase(edge_type: str, forward: bool) -> str:
 def label(path: Path, node_id: int, *, verbose: bool = False) -> str:
     """One node on its own line, as `issue #5895 — change default redirect code to 303`."""
     ref = path.ref(node_id)
-    head = trace.ref(ref.node_type, ref.external_id)
+    head = _elsewhere(path, node_id) + trace.ref(ref.node_type, ref.external_id)
     title = _clip(ref.title, 62)
     text = f"{head} — {title}" if title else head
     return f"{text}  {dim(f'node:{node_id}')}" if verbose else text
+
+
+def _elsewhere(path: Path, node_id: int) -> str:
+    """`owner/name ` before a node in a different repository from the start (#202), else ''.
+
+    A stub already names its repository in its ref. In a one-repository graph every node shares
+    the start's repository, so nothing changes there.
+    """
+    ref, start = path.ref(node_id), path.ref(path.node_ids[0])
+    if ref.node_type == "external_ref" or not ref.repository or not start.repository:
+        return ""
+    return f"{ref.repository} " if ref.repository.casefold() != start.repository.casefold() else ""
+
+
+def cross_repo_note(extractor: str) -> str:
+    """What a cross-repository step is, in a fixed sentence (#202). '' for any other step."""
+    if extractor not in CROSS_REPO_EXTRACTORS:
+        return ""
+    if extractor == CROSS_REPO_CLOSING:
+        return "cross-repository reference, written with a closing keyword"
+    return "cross-repository reference"
 
 
 def inline(path: Path, node_id: int) -> str:
@@ -330,6 +352,7 @@ def render(
 
     if not answer.found:
         _render_refusal(answer, p, as_of, closure)
+        _render_related(answer, p)
         return
 
     states = _state_lines(answer, lifecycle)
@@ -411,6 +434,29 @@ def render(
         for text, url in urls:
             p(f"    {text:<24} {dim(url)}")
         p()
+
+    _render_related(answer, p)
+
+
+def related_line(r) -> str:
+    """One cross-repository reference at the start, as a fixed sentence (#202)."""
+    there = trace.ref(r.node.node_type, r.node.external_id)
+    if r.node.node_type != "external_ref" and r.node.repository:
+        there = f"{r.node.repository} {there}"
+    verb = phrase(r.edge_type, r.outgoing)
+    how = " (closing keyword)" if r.closing_keyword else ""
+    return f"{verb} {there}{how}  [{r.evidence_tier}]"
+
+
+def _render_related(answer: Answer, p) -> None:
+    """Cross-repository references at the start, listed beside a Why answer and never in it."""
+    if not answer.related_elsewhere:
+        return
+    p(bold("  Related elsewhere  (other repositories)"))
+    p(dim("    Not part of the answer above: a Why walk does not cross repositories."))
+    for r in answer.related_elsewhere:
+        p(f"    {related_line(r)}")
+    p()
 
 
 def _decisions_in(answer: Answer) -> list[tuple[Path, int]]:
@@ -500,8 +546,10 @@ def _render_path(path, index, annotations, statuses, verbose, p, reviewers=None)
     for step, node_id in zip(path.steps, path.node_ids[1:]):
         forward = step.to_node_id == node_id
         detail = f"  {dim('via ' + step.extractor)}" if verbose else ""
+        cross = cross_repo_note(step.extractor)
+        cross = f"  ({cross})" if cross else ""
         p(f"       └─ {phrase(step.edge_type, forward)}  "
-          f"{_tier_colour(step.evidence_tier, '[' + step.evidence_tier + ']')}{detail}")
+          f"{_tier_colour(step.evidence_tier, '[' + step.evidence_tier + ']')}{cross}{detail}")
         p(f"      {label(path, node_id, verbose=verbose)}")
         _annotate(node_id, annotations, statuses, p, reviewers)
     p()

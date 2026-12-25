@@ -364,6 +364,20 @@ def _withdraw_unsupported_edges(
         target = _lookup_by_number(ctx, number)
         if target is not None:
             produced.add((target, edge_type, extractor))
+    extractor_names = [f"{source_type}_closing_keyword", f"{source_type}_issue_mention"]
+    if _cross_repo_on(ctx):
+        # Cross-repository edges (#202) come from the same text, so the same rule withdraws
+        # them. Lookup only: a stub that does not exist yet cannot have an edge to withdraw.
+        from . import cross_repo
+
+        extractor_names += list(refs.CROSS_REPO_EXTRACTORS)
+        for xref in refs.cross_repo_refs(text, ctx.settings.target_repo):
+            # The stub too, even once the real target is ingested: re-pointing a stub edge is
+            # `cross_repo.resolve_stubs`'s, with a reason that says so, not an extractor change.
+            for target in (cross_repo.resolve(ctx.conn, xref),
+                           cross_repo.existing_stub(ctx.conn, xref)):
+                if target is not None:
+                    produced.add((target, "references", xref.extractor))
 
     rows = ctx.conn.execute(
         """
@@ -375,14 +389,16 @@ def _withdraw_unsupported_edges(
            AND e.edge_type IN ('closes', 'references')
            AND e.valid_to IS NULL AND e.retracted_at IS NULL
         """,
-        (src_node_id, [f"{source_type}_closing_keyword", f"{source_type}_issue_mention"]),
+        (src_node_id, extractor_names),
     ).fetchall()
 
     ended = retracted = 0
     for row in rows:
         if (row["dst_node_id"], row["edge_type"], row["extractor"]) in produced:
             continue
-        what = f"{row['edge_type']} #{row['dst_ref']} (was {row['extractor']})"
+        dst_ref = row["dst_ref"] or ""
+        mark = "" if "/" in dst_ref else "#"  # a stub's ref is already owner/repo#N
+        what = f"{row['edge_type']} {mark}{dst_ref} (was {row['extractor']})"
         if body_changed:
             # valid_to must exceed valid_from (migration 0001). The edit time normally does;
             # the GREATEST only matters when a re-read carries the same timestamp.
@@ -466,6 +482,55 @@ def _link_body_refs(
             )
             continue
         _link(ctx, src_node_id, target, edge_type, extractor, source_ref, observed_at)
+    _link_cross_repo_refs(ctx, src_node_id, text, source_ref=source_ref, observed_at=observed_at)
+
+
+def _cross_repo_on(ctx: Context) -> bool:
+    """Cross-repository links need migration 0027's stub type. Checked once per context."""
+    has = getattr(ctx, "_has_cross_repo", None)
+    if has is None:
+        from . import cross_repo
+
+        has = cross_repo.available(ctx.conn)
+        ctx._has_cross_repo = has  # type: ignore[attr-defined]
+    return has
+
+
+def _link_cross_repo_refs(
+    ctx: Context,
+    src_node_id: int,
+    text: str | None,
+    *,
+    source_ref: str | None,
+    observed_at: datetime | None,
+) -> int:
+    """Turn references to OTHER repositories into edges (issue #202). Returns edges written.
+
+    Always a `references` edge, never `closes`, and never a thread union: threads and Decisions
+    stay within one repository (migration 0011). A closing keyword is kept in the extractor
+    label (`cross_repo_closing_keyword`). A target this database does not hold gets a stub
+    node with its coordinates only; nothing is fetched (`cross_repo`).
+    """
+    if not text or not _cross_repo_on(ctx):
+        return 0
+    from . import cross_repo
+
+    written = 0
+    for xref in refs.cross_repo_refs(text, ctx.settings.target_repo):
+        dst = cross_repo.target(ctx.conn, xref, create=True)
+        if dst is None:
+            continue
+        before = ctx.stats.edges
+        ctx.edge(
+            src=src_node_id,
+            dst=dst,
+            edge_type="references",
+            extractor=xref.extractor,
+            source_ref=source_ref,
+            observed_at=observed_at,
+        )
+        written += ctx.stats.edges - before
+    return written
 
 
 def _link(
@@ -624,6 +689,9 @@ def reconcile_stored_bodies(ctx: Context) -> int:
                 source_ref=None,
                 observed_at=None,
             )
+        # References to other repositories (#202): linked or stubbed, never queued, because the
+        # stub IS the record that the target is not here.
+        queued += _link_cross_repo_refs(ctx, src_node_id, text, source_ref=None, observed_at=None)
 
     log.info("reconciled stored bodies: %s reference(s) linked", queued)
     return queued

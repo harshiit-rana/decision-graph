@@ -370,6 +370,8 @@ V1_FIELDS = frozenset({
     "default_branch_checked", "commits_off_default_branch", "off_default_branch_reaching_a_decision",
     # Added within v1 by #205: a landed Decision's state events, explicit signals only.
     "lifecycle", "current", "state", "not_evidenced", "evidence",
+    # Added within v1 by #202: references across repositories, walked by Impact, beside Why.
+    "cross_repository", "ingested", "closing_keyword", "related_elsewhere",
 })
 
 

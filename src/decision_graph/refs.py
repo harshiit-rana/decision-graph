@@ -11,6 +11,7 @@ reconstructed rubric bar on evidence that was never really there.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 # GitHub's own closing keywords. Anything else that mentions an issue is a plain
 # reference — the distinction matters because `closes` counts as Validation in the
@@ -121,6 +122,139 @@ def mentioned_refs(text: str | None, repo: str | None = None) -> set[int]:
     # `closing_refs` strips comments itself; strip here too so a `#N` that appears ONLY
     # inside one does not survive as a bare mention after the closing set fails to cancel it.
     return {int(m) for m in ISSUE_REF_RE.findall(visible(text))} - closing_refs(text, repo)
+
+
+# ---------------------------------------------------------------------------
+# References to ANOTHER repository (issue #202, ADR 0007)
+# ---------------------------------------------------------------------------
+#
+# GitHub's own cross-reference syntax, and nothing looser: `owner/repo#N`, a full
+# `https://github.com/owner/repo/issues/N` or `/pull/N` URL, `owner/repo@sha` (7 to 40 hex),
+# a `/commit/sha` URL, and a closing keyword before the short form or an `/issues/` URL. A
+# bare `repo#N` without the owner is NOT read: GitHub does not resolve it either.
+#
+# Same-repository forms are deliberately left to the parsers above and NOT read here, so a
+# reference cannot earn two edges: `owner/thisrepo#N` (which ISSUE_REF_RE does not match,
+# because a word character precedes the '#') stays unread, exactly as before #202.
+#
+# The lookbehind `(?<![\w/.@-])` keeps the short and commit forms from matching inside a URL
+# path or an e-mail address (`github.com/a/b#1`, `me@a/b`).
+_OWNER = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
+_REPO = r"[A-Za-z0-9_.-]{1,100}"
+_SHORT = rf"({_OWNER})/({_REPO})#(\d+)\b"
+_ISSUE_URL = rf"https?://(?:www\.)?github\.com/({_OWNER})/({_REPO})/(?:issues|pull)/(\d+)\b"
+
+CROSS_SHORT_RE = re.compile(rf"(?<![\w/.@-]){_SHORT}")
+CROSS_URL_RE = re.compile(_ISSUE_URL, re.IGNORECASE)
+CROSS_COMMIT_RE = re.compile(rf"(?<![\w/.@-])({_OWNER})/({_REPO})@([0-9a-fA-F]{{7,40}})\b")
+CROSS_COMMIT_URL_RE = re.compile(
+    rf"https?://(?:www\.)?github\.com/({_OWNER})/({_REPO})/commit/([0-9a-fA-F]{{7,40}})\b",
+    re.IGNORECASE,
+)
+# The whitespace before the target is mandatory, as in CLOSES_RE. Only `/issues/` URLs close,
+# as in CLOSES_URL_RE.
+CROSS_CLOSES_RE = re.compile(
+    rf"\b(?:{CLOSING_KEYWORDS})\b\s*:?\s+(?:{_SHORT}|"
+    rf"https?://(?:www\.)?github\.com/({_OWNER})/({_REPO})/issues/(\d+)\b)",
+    re.IGNORECASE,
+)
+
+# Which extractor label a cross-repository edge carries. Both are `references` edges: a
+# closing keyword aimed at another repository is recorded as what it says, but it is never a
+# `closes` edge, because every Decision, rubric and corroboration rule keys on `closes` and
+# threads stay within one repository (migration 0011).
+CROSS_REPO_MENTION = "cross_repo_ref"
+CROSS_REPO_CLOSING = "cross_repo_closing_keyword"
+CROSS_REPO_EXTRACTORS = (CROSS_REPO_MENTION, CROSS_REPO_CLOSING)
+
+
+@dataclass(frozen=True)
+class CrossRef:
+    """One reference to an artifact in another repository, as the text wrote it.
+
+    `slug` is "owner/repo", lower case (GitHub's slugs are case-insensitive). `kind` is
+    "number" (an issue or a pull request: GitHub numbers them in one sequence, and an
+    `/issues/N` URL redirects to `/pull/N`, so the text cannot say which) or "commit".
+    """
+
+    slug: str
+    kind: str
+    ident: str
+    closing: bool = False
+
+    @property
+    def key(self) -> str:
+        """The stub node's external_id: `owner/repo#N` or `owner/repo@sha`."""
+        return f"{self.slug}#{self.ident}" if self.kind == "number" else f"{self.slug}@{self.ident}"
+
+    @property
+    def url(self) -> str:
+        """Built from the coordinates. Never fetched."""
+        if self.kind == "number":
+            return f"https://github.com/{self.slug}/issues/{self.ident}"
+        return f"https://github.com/{self.slug}/commit/{self.ident}"
+
+    @property
+    def extractor(self) -> str:
+        return CROSS_REPO_CLOSING if self.closing else CROSS_REPO_MENTION
+
+    def coordinates(self) -> dict[str, str]:
+        owner, repo = self.slug.split("/", 1)
+        out = {"owner": owner, "repo": repo, "kind": self.kind}
+        out["number" if self.kind == "number" else "sha"] = self.ident
+        return out
+
+    @classmethod
+    def from_key(cls, key: str) -> "CrossRef | None":
+        """The inverse of `key`, for a stub node already stored. None if it is not one."""
+        m = re.fullmatch(rf"({_OWNER}/{_REPO})(?:#(\d+)|@([0-9a-f]{{7,40}}))", key or "")
+        if not m:
+            return None
+        if m.group(2):
+            return cls(m.group(1).casefold(), "number", m.group(2))
+        return cls(m.group(1).casefold(), "commit", m.group(3))
+
+
+def cross_repo_refs(text: str | None, repo: str | None) -> list[CrossRef]:
+    """References in `text` to artifacts in a repository other than `repo`.
+
+    `repo` is the "owner/name" being ingested, and it is required: without it a same-repo
+    `owner/name#N` cannot be told from a cross-repo one, so nothing is returned rather than a
+    guess. One CrossRef per target; a target written both with and without a closing keyword is
+    the closing one, as `mentioned_refs` does for same-repo numbers. Sorted, so callers are
+    deterministic. HTML comments are stripped first, for the reason `visible` gives.
+    """
+    if not text or not repo:
+        return []
+    text = visible(text)
+    here = repo.casefold()
+    found: dict[tuple[str, str, str], bool] = {}
+
+    def add(owner: str, name: str, kind: str, ident: str, closing: bool) -> None:
+        slug = f"{owner}/{name}".casefold()
+        if slug == here:
+            return
+        if kind == "number":
+            ident = str(int(ident))
+        else:
+            ident = ident.lower()
+        k = (slug, kind, ident)
+        found[k] = found.get(k, False) or closing
+
+    for m in CROSS_CLOSES_RE.finditer(text):
+        if m.group(1):
+            add(m.group(1), m.group(2), "number", m.group(3), True)
+        else:
+            add(m.group(4), m.group(5), "number", m.group(6), True)
+    for owner, name, number in CROSS_SHORT_RE.findall(text):
+        add(owner, name, "number", number, False)
+    for owner, name, number in CROSS_URL_RE.findall(text):
+        add(owner, name, "number", number, False)
+    for owner, name, sha in CROSS_COMMIT_RE.findall(text):
+        add(owner, name, "commit", sha, False)
+    for owner, name, sha in CROSS_COMMIT_URL_RE.findall(text):
+        add(owner, name, "commit", sha, False)
+    return [CrossRef(s, k, i, c) for (s, k, i), c in sorted(found.items())]
 
 
 def commit_refs(text: str | None) -> set[str]:

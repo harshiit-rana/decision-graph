@@ -119,6 +119,27 @@ def typed_identifier_of(query: str) -> str | None:
     return None
 
 
+_NOT_INGESTED = " (not ingested)"
+
+
+def stub_identifier_of(query: str) -> str | None:
+    """`pallets/werkzeug#2812 (not ingested)` -> `pallets/werkzeug#2812` (#202).
+
+    `trace.ref` prints a stub for another repository's artifact that way, so it must type back
+    in. The bare `owner/repo#N` or `owner/repo@sha` also resolves, lower-cased as stubs are
+    stored. A stub has no title, so only this exact identifier can reach it. The `#N` inside
+    is still read by `identifiers_in` as well, as before #202: a same-numbered artifact in an
+    ingested repository stays a candidate beside the stub.
+    """
+    cleaned = query.strip()
+    if cleaned.endswith(_NOT_INGESTED):
+        return cleaned[: -len(_NOT_INGESTED)].strip() or None
+    from .refs import CrossRef
+
+    xref = CrossRef.from_key(cleaned.casefold())
+    return xref.key if xref else None
+
+
 def sha_prefix_of(query: str) -> str | None:
     """The query as a commit-sha prefix, or None when it cannot be one.
 
@@ -198,6 +219,9 @@ def find_candidates(
     typed = typed_identifier_of(cleaned)
     if typed and typed not in identifiers:
         identifiers.append(typed)
+    stub = stub_identifier_of(cleaned)
+    if stub and stub not in identifiers:
+        identifiers.append(stub)
     # A `file` node (#148) is a path, and paths share words with everything ("app", "config",
     # "test"), so with no type named a file never starts a walk: no walk follows `modifies`, and a
     # path match would only push the artifact the person meant down the list. Asking about a path

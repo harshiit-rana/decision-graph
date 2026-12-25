@@ -417,6 +417,8 @@ class EveryRenderedRefResolvesTest(unittest.TestCase):
         "branch": "fixture-branch",
         "wiki_page": "Fixture-Page",
         "codeowners_scope": "CODEOWNERS:1",
+        # A stub for another repository's artifact (#202), printed `<key> (not ingested)`.
+        "external_ref": "fixture/stub#990204",
     }
 
     # No external_id, so `trace.ref` renders the bare word. A label, not a reference, and

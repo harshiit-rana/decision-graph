@@ -31,6 +31,7 @@ from typing import Any, Iterable
 
 from . import drift, lifecycle, render, trace
 from .reasoning import TIER_ORDER, Answer, Path
+from .refs import CROSS_REPO_CLOSING, CROSS_REPO_EXTRACTORS
 
 SCHEMA_VERSION = 1
 
@@ -116,6 +117,9 @@ def path_doc(path: Path) -> dict[str, Any]:
                 "tag": step.tag,
                 "extractor": step.extractor,
                 "source_ref": step.source_ref,
+                # Only on a step that crosses into another repository (#202), so a one-repository
+                # answer is unchanged.
+                **_cross_repository(path, step, node_id),
             }
         )
     c = path.thread_crossing
@@ -135,6 +139,35 @@ def path_doc(path: Path) -> dict[str, Any]:
         },
         "nodes": [_path_node(path, nid) for nid in path.node_ids],
         "steps": steps,
+    }
+
+
+def _cross_repository(path: Path, step, node_id: int) -> dict[str, Any]:
+    if step.extractor not in CROSS_REPO_EXTRACTORS:
+        return {}
+    r = path.ref(node_id)
+    return {"cross_repository": {
+        "repository": r.repository,
+        "ingested": r.node_type != "external_ref",
+        "closing_keyword": step.extractor == CROSS_REPO_CLOSING,
+    }}
+
+
+def related_doc(r) -> dict[str, Any]:
+    """One cross-repository reference beside a Why answer (#202). Never part of a path."""
+    return {
+        "edge_id": r.edge_id,
+        "edge_type": r.edge_type,
+        "extractor": r.extractor,
+        "evidence_tier": r.evidence_tier,
+        "source_ref": r.source_ref,
+        "direction": "outgoing" if r.outgoing else "incoming",
+        "phrase": render.phrase(r.edge_type, r.outgoing),
+        "node": node_doc(r.node_id, r.node.node_type, r.node.external_id, r.node.title,
+                         r.node.url),
+        "repository": r.node.repository,
+        "ingested": r.ingested,
+        "closing_keyword": r.closing_keyword,
     }
 
 
@@ -266,6 +299,9 @@ def result_doc(candidate, answer: Answer, facts: Facts, *, as_of=None,
         "conflicts": conflicts or [],
         "context": _context_doc(answer, facts) if found else None,
         "refusal": None if found else refusal_doc(answer, as_of=as_of, closure=closure),
+        # Only when there are any (#202): references to or from other repositories at the start.
+        **({"related_elsewhere": [related_doc(r) for r in answer.related_elsewhere]}
+           if answer.related_elsewhere else {}),
     }
 
 

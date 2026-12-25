@@ -60,7 +60,7 @@
             "string",
             "null"
           ],
-          "description": "issue, pull_request, commit, decision, person, release, repository, comment, file."
+          "description": "issue, pull_request, commit, decision, person, release, repository, comment, file, external_ref. An external_ref is a stub for an artifact in a repository this database has not ingested (#202): coordinates only, no title, never fetched."
         },
         "external_id": {
           "type": [
@@ -254,6 +254,9 @@
             "null"
           ],
           "description": "Where the extractor found it, when recorded."
+        },
+        "cross_repository": {
+          "$ref": "#/$defs/cross_repository"
         }
       }
     },
@@ -683,6 +686,13 @@
               "$ref": "#/$defs/truncation"
             }
           ]
+        },
+        "related_elsewhere": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/related"
+          },
+          "description": "Optional within v1 (added by #202): present only for a Why answer whose start node has references to or from other repositories."
         }
       }
     },
@@ -2979,6 +2989,103 @@
           }
         }
       ]
+    },
+    "cross_repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "ingested",
+        "closing_keyword"
+      ],
+      "description": "Optional within v1 (added by #202): present only on a step whose edge is a reference to or from another repository (extractor cross_repo_ref or cross_repo_closing_keyword). Walked by Impact only; a Why walk never crosses one.",
+      "properties": {
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "owner/name of the node this step reached."
+        },
+        "ingested": {
+          "type": "boolean",
+          "description": "False when the node reached is an external_ref stub."
+        },
+        "closing_keyword": {
+          "type": "boolean",
+          "description": "True when the text wrote a closing keyword. The edge is still `references`: a cross-repository closing keyword never counts for a Decision."
+        }
+      }
+    },
+    "related": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edge_id",
+        "edge_type",
+        "extractor",
+        "evidence_tier",
+        "source_ref",
+        "direction",
+        "phrase",
+        "node",
+        "repository",
+        "ingested",
+        "closing_keyword"
+      ],
+      "description": "A reference between the start node and an artifact in another repository (#202), one hop. Listed beside a Why answer, never part of it.",
+      "properties": {
+        "edge_id": {
+          "type": "integer"
+        },
+        "edge_type": {
+          "type": "string"
+        },
+        "extractor": {
+          "type": "string"
+        },
+        "evidence_tier": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "corroborated",
+            "inferred"
+          ]
+        },
+        "source_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "outgoing",
+            "incoming"
+          ],
+          "description": "outgoing: the start's own text wrote the reference."
+        },
+        "phrase": {
+          "type": "string",
+          "description": "System-authored."
+        },
+        "node": {
+          "$ref": "#/$defs/node"
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "owner/name of that node."
+        },
+        "ingested": {
+          "type": "boolean"
+        },
+        "closing_keyword": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

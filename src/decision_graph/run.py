@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
-from . import cursors, db, extractors, files, inference, locking, synthesis, threads
+from . import cross_repo, cursors, db, extractors, files, inference, locking, synthesis, threads
 from .config import Settings
 from .cursors import Strategy
 from .extractors import Context
@@ -169,6 +169,10 @@ def postprocess(ctx: Context, *, synthesize: bool = True) -> None:
     # propose an edge for a pair the queue was about to link explicitly.
     log.info("--- pending references ---")
     extractors.drain_pending_references(ctx)
+    conn.commit()
+    # References from OTHER repositories into this one (#202): a stub written while this
+    # repository was not ingested becomes an edge to the real artifact now that it is.
+    cross_repo.resolve_stubs(conn)
     conn.commit()
 
     if synthesize:

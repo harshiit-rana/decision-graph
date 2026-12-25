@@ -1140,6 +1140,45 @@ it, and the open-row unique index excludes retracted rows so fixing the parser a
 re-running `--reconcile` queues the reference again. A wrong retraction is visible and
 reversible; a wrong `DELETE` would be neither.
 
+### References to other repositories (#202)
+
+A body that names another repository's artifact in GitHub's own syntax (`pallets/werkzeug#2812`,
+a `https://github.com/owner/repo/issues/N` or `/pull/N` URL, `owner/repo@sha` with 7 to 40 hex
+digits, a `/commit/sha` URL, or a closing keyword before the short form or an `/issues/` URL)
+becomes an explicit `references` edge, extractor `cross_repo_ref`, or
+`cross_repo_closing_keyword` when a closing keyword wrote it. Same-repository forms are read by
+the parsers above and not here, so nothing earns two edges.
+
+| the target | what is recorded |
+|---|---|
+| its repository is ingested in this database and the artifact is in its window | an edge to the real node |
+| anything else | an edge to an `external_ref` stub: `owner/repo#N` or `owner/repo@sha`, with only those coordinates (no title, no body) |
+
+Stubs are never fetched. When the target repository is ingested later, the next run re-points
+each stub edge at the real artifact and retracts the stub edge with a reason (ADR 0009).
+
+The rules that keep one repository's reasoning its own (ADR 0007, migration 0011):
+
+- A cross-repository closing keyword is **never a `closes` edge** and never unions threads, so it
+  cannot help synthesise a Decision, satisfy the rubric, or corroborate anything.
+- **Impact** walks cross-repository edges, and each such step is labelled (text: "cross-repository
+  reference"; JSON: `steps[].cross_repository`). A stub prints as `pallets/werkzeug#2812 (not
+  ingested)`.
+- **Why** never crosses one, and drops any path that reaches a node of another repository
+  whatever its edge says. The start's cross-repository references are listed beside the answer
+  as "Related elsewhere" (JSON: `related_elsewhere`), not as part of it.
+- `dg status` lists cross-repository edges and stub counts by target repository, most-referenced
+  first: the list to choose a next repository to ingest from.
+
+Measured over stored bodies (issue/PR bodies and commit messages, read-only, 2026-12-25): the flask
+scratch ingest (`dg_audit`, 740 bodies) yields **14** cross-repository references to 10 target
+repositories (5 to `pallets/werkzeug`); the urllib3 scratch ingest (`dg_urllib3`, 1,990 bodies)
+yields **729** to 47, of which 678 are in bot-authored pull request bodies (dependency-update
+release notes). These count what the parser reads, not what is correct: no reference was
+adjudicated, renamed repositories (`kennethreitz/requests`, `requests/requests`,
+`psf/requests`) count as different targets, and comment bodies are not read, as for same-repo
+references.
+
 **No Decision nodes are created by ingestion.** Phase 1 asserts artifacts and the links
 between them; asserting that a *decision* occurred is gated by the rubric and belongs to
 a later phase.

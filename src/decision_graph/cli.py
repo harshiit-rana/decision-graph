@@ -1049,8 +1049,11 @@ def cmd_status(args: argparse.Namespace) -> int:
     # People carry no repo_node_id — a GitHub account is not owned by a repository — so
     # the per-repo counts deliberately do not sum to the total below. Say so, rather than
     # printing two numbers that look like they should reconcile and don't.
+    # Stubs for artifacts in repositories not ingested (#202) carry no repo_node_id either, and
+    # are counted in their own section below, not as people.
     unscoped = conn.execute(
-        "SELECT count(*) AS n FROM node WHERE repo_node_id IS NULL AND node_type <> 'repository'"
+        "SELECT count(*) AS n FROM node WHERE repo_node_id IS NULL AND node_type <> 'repository' "
+        "AND node_type::text <> 'external_ref'"
     ).fetchone()["n"]
     if unscoped:
         print(dim(f"  + {unscoped:,} people, not owned by any single repository"))
@@ -1142,6 +1145,19 @@ def cmd_status(args: argparse.Namespace) -> int:
                         "reads them from the source body"
                     )
                 )
+
+    # References into other repositories (#202), by target, most-referenced first. A target not
+    # ingested is held as stubs (coordinates only); this list is how to choose what to ingest.
+    # Nothing here is fetched.
+    from . import cross_repo
+
+    targets = cross_repo.by_target(conn)
+    if targets:
+        heading("Cross-repository references (by target repository)")
+        for line in cross_repo.status_lines(targets):
+            print(line)
+        print(dim("    stubs hold only owner/repo/number or sha; nothing is fetched. Ingest a"))
+        print(dim("    target repository to resolve its stubs into edges on the next run."))
 
     decisions = conn.execute("SELECT count(*) AS n FROM decision").fetchone()["n"]
     threads = conn.execute(

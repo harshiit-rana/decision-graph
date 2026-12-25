@@ -60,6 +60,10 @@ def ref(node_type: str | None, external_id: str | None) -> str:
         return f"{node_type.replace('_', ' ')} #{external_id}"
     if node_type == "commit":
         return f"commit {external_id[:7]}"
+    if node_type == "external_ref":
+        # A stub for an artifact in a repository this database has not ingested (#202). Its
+        # identity is the reference as written; it has no title because nothing was fetched.
+        return f"{external_id} (not ingested)"
     if node_type == "decision":
         # A Decision's external_id is its thread_key, which names the CLUSTER and, where a
         # change took two attempts, names the abandoned pull request (issue #19). Printing
