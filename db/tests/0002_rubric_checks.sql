@@ -44,16 +44,33 @@ BEGIN
 END;
 $fn$;
 
+
+-- Since #195 (migration 0025) an inferred edge must name an accepted proposal for the same pair
+-- and type. The suites run as the superuser, which may play the validator.
+CREATE FUNCTION pg_temp.accepted_proposal(p_src bigint, p_dst bigint, p_type edge_type)
+RETURNS bigint LANGUAGE plpgsql AS $fn$
+DECLARE v_id bigint;
+BEGIN
+    INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, generator_version, evidence)
+    VALUES (p_src, p_dst, p_type, 'rule:test_fixture', '1', '{}') RETURNING id INTO v_id;
+    UPDATE proposed_edge SET status = 'validated', decided_by = 'test_fixture' WHERE id = v_id;
+    UPDATE proposed_edge SET status = 'accepted', decided_by = 'test_fixture' WHERE id = v_id;
+    RETURN v_id;
+END;
+$fn$;
+
 CREATE FUNCTION pg_temp.mk_edge(
     p_src bigint, p_dst bigint, p_type edge_type,
     p_tag edge_tag DEFAULT 'explicit', p_rel numeric DEFAULT NULL)
 RETURNS bigint LANGUAGE sql AS $fn$
     INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier,
-                      extractor, relevance)
+                      extractor, relevance, proposed_edge_id)
     VALUES (p_src, p_dst, p_type, p_tag,
             CASE WHEN p_tag = 'inferred' THEN 'inferred'::evidence_tier
                  ELSE 'explicit'::evidence_tier END,
-            'test_fixture', p_rel)
+            'test_fixture', p_rel,
+            CASE WHEN p_tag = 'inferred'
+                 THEN pg_temp.accepted_proposal(p_src, p_dst, p_type) END)
     RETURNING id;
 $fn$;
 
@@ -325,9 +342,11 @@ BEGIN
     BEGIN
         a := pg_temp.mk('commit', 't11-a');
         b := pg_temp.mk('issue',  't11-b');
+        -- With an accepted proposal, so the tier rule is what refuses it, not 0025's.
         INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier,
-                          extractor, relevance)
-        VALUES (a, b, 'relates_to', 'inferred', 'explicit', 'test_fixture', 0.99);
+                          extractor, relevance, proposed_edge_id)
+        VALUES (a, b, 'relates_to', 'inferred', 'explicit', 'test_fixture', 0.99,
+                pg_temp.accepted_proposal(a, b, 'relates_to'));
         ok := true;
     EXCEPTION WHEN others THEN ok := false; err := SQLERRM;
     END;

@@ -18,6 +18,20 @@ RETURNS bigint LANGUAGE sql AS $fn$
     VALUES (p_type, p_ext, p_thread) RETURNING id;
 $fn$;
 
+-- Since #195 (migration 0025) an inferred edge must name an accepted proposal for the same pair
+-- and type. The suites run as the superuser, which may play the validator.
+CREATE FUNCTION pg_temp.accepted_proposal(p_src bigint, p_dst bigint, p_type edge_type)
+RETURNS bigint LANGUAGE plpgsql AS $fn$
+DECLARE v_id bigint;
+BEGIN
+    INSERT INTO proposed_edge (src_node_id, dst_node_id, edge_type, generator, generator_version, evidence)
+    VALUES (p_src, p_dst, p_type, 'rule:test_fixture', '1', '{}') RETURNING id INTO v_id;
+    UPDATE proposed_edge SET status = 'validated', decided_by = 'test_fixture' WHERE id = v_id;
+    UPDATE proposed_edge SET status = 'accepted', decided_by = 'test_fixture' WHERE id = v_id;
+    RETURN v_id;
+END;
+$fn$;
+
 CREATE FUNCTION pg_temp.mk_edge(p_src bigint, p_dst bigint, p_type edge_type,
                                 p_extractor text)
 RETURNS bigint LANGUAGE sql AS $fn$
@@ -171,8 +185,9 @@ BEGIN
     pr := pg_temp.build_thread('test:t6', true, true, true, false);
     c  := pg_temp.mk('commit', 'test:t6-extra', 'test:t6');
     INSERT INTO edge (src_node_id, dst_node_id, edge_type, tag, evidence_tier,
-                      extractor, relevance)
-    VALUES (pr, c, 'depends_on', 'inferred', 'inferred', 'llm_similarity_v1', 0.9);
+                      extractor, relevance, proposed_edge_id)
+    VALUES (pr, c, 'depends_on', 'inferred', 'inferred', 'llm_similarity_v1', 0.9,
+            pg_temp.accepted_proposal(pr, c, 'depends_on'));
 
     PERFORM apply_corroboration();
     SELECT e.evidence_tier INTO tier FROM edge e
