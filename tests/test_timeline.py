@@ -187,7 +187,9 @@ class TimelineFixture(unittest.TestCase):
         touch(c6)
         self.b = decision(key["B"], "load plugins from entry points", i5, p6)
 
-        # C: landed day 42, reverted on day 50 by a commit that reaches no Decision.
+        # C: landed day 42, reverted on day 50. Since #156 the revert is an explicit `supersedes`
+        # edge (commit_message_revert) to C's commit, so the reverting commit reaches C and is
+        # not a gap row.
         i7 = issue(7, key["C"], day(40), "cache plugin lookups", alice)
         p8 = pr(8, key["C"], day(40), "cache lookups", alice, day(42))
         c8 = commit(SHA["8"], day(41), "cache lookups", alice, key["C"])
@@ -296,7 +298,7 @@ class TimelineTest(TimelineFixture):
                                     ("2026-01-14", "implemented", self.a)])
         gaps = [e for e in data["events"] if e["event"] == "commits_without_decision"]
         self.assertEqual([(g["count"], g["at"].isoformat()[:10], g["through"].isoformat()[:10])
-                          for g in gaps], [(2, "2026-01-30", "2026-02-01"), (1, "2026-03-01", "2026-03-01")])
+                          for g in gaps], [(2, "2026-01-30", "2026-02-01")])
         added = next(e for e in data["events"] if e["event"] == "added")
         self.assertEqual((added["evidence_tier"], added["rule"], added["decision_node_ids"]),
                          ("explicit", "git_recorded_change", [self.a]))

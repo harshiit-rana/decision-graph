@@ -13,7 +13,6 @@
 * **2026-02-21** Implemented. [3] cache plugin lookups: [pull request #8](https://github.com/o/timeline/pull_request/8) merged; closed by bob (member\_or\_above). Tier explicit, rule `landing_merge`.
 * **2026-03-01** Reversed. [3] cache plugin lookups: [commit aaaaaaa](https://github.com/o/timeline/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) by bob, titled "Revert "cache lookups"". Tier explicit, rule `revert_trailer`.
   * What was said: "This reverts commit 8888888888888888888888888888888888888888."
-* **2026-03-01** 1 commit, no recorded decision.
 
 ## Supersession chains
 

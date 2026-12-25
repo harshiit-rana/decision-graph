@@ -13,7 +13,6 @@ Decision timeline   src/app.py
   2026-02-21  Implemented  [3] cache plugin lookups  pull request #8 merged; closed by bob (member_or_above)  [explicit · landing_merge]
   2026-03-01  Reversed     [3] cache plugin lookups  commit aaaaaaa by bob, titled "Revert "cache lookups""  [explicit · revert_trailer]
                 what was said: "This reverts commit 8888888888888888888888888888888888888888."
-  2026-03-01  1 commit, no recorded decision
 
   Supersession chains
     [1] use a registry for plugins
