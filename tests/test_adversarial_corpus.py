@@ -232,7 +232,9 @@ class DiagramTest(unittest.TestCase):
         # to `dg query`. query's formats (text, json, mermaid, dot) all face the corpus in this
         # file. agent-instructions prints static text: its renderer takes the format and nothing
         # else, so no repository text can reach it.
-        self.assertEqual(modules_with_a_format_flag(), {"query", "agent_instructions"},
+        # cli's one `--format` is `dg report --format html|json`: the page faces the corpus in
+        # HtmlReportTest, and the JSON document in ReportJsonTest (#173).
+        self.assertEqual(modules_with_a_format_flag(), {"query", "agent_instructions", "cli"},
                          "a new --format flag: run its formats over the corpus here, then add it")
         self.assertEqual(list(inspect.signature(agent_instructions.render).parameters), ["fmt"])
 
@@ -439,6 +441,36 @@ def sent_to_model(text: str) -> tuple[str, dict]:
                              bodies={1: text, 3: text}, annotations={2: "PR #7, merged 2026-01-25"})
     [(system, user)] = [tuple(m["content"] for m in msgs) for msgs in client.messages]
     return system, json.loads(user)
+
+
+class ReportJsonTest(unittest.TestCase):
+    """`dg report --format json` (#173): a stranger's text in a title, an evidence title, a login
+    and a reviewer round-trips exactly and changes nothing else in the document."""
+
+    @staticmethod
+    def document(text: str) -> dict:
+        concentration = {"decisions": report_bucket(top=(text, 10), bots=(text,)),
+                         "merged_prs": report_bucket(top=(text, 16), total=29, authors=13)}
+        data = report_data(decisions=[report_decision(title=text)],
+                           edges=[{**report_edge(), "other_title": text}],
+                           reviewers={1: [text]}, concentration=concentration)
+        return json.loads(contract.dumps(report.document(data, "pallets/flask")))
+
+    @staticmethod
+    def blanked(doc: dict, text: str):
+        return json.loads(json.dumps(doc).replace(json.dumps(text)[1:-1], "TEXT"))
+
+    def test_text_round_trips_and_changes_nothing_else(self) -> None:
+        benign = self.blanked(self.document(BENIGN), BENIGN)
+        for name, text in CORPUS:
+            with self.subTest(case=name):
+                doc = self.document(text)
+                self.assertEqual(doc["decisions"][0]["title"], text)
+                self.assertEqual(doc["decisions"][0]["evidence"][0]["other"]["title"], text)
+                self.assertEqual(doc["decisions"][0]["reviewers"], [text])
+                self.assertEqual(self.blanked(doc, text), benign)
+                self.assertNotIn("\x1b", contract.dumps(report.document(
+                    report_data(decisions=[report_decision(title=text)]), "pallets/flask")))
 
 
 class PromptTest(unittest.TestCase):
